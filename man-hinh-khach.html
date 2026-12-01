@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Màn hình khách</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#2a1535; --bg2:#3d1f4d; --paper:#fbf7f0; --ink:#2b2230; --muted:#7a6f82; --line:#e3dacb;
+  --rose:#d4366b; --rose-d:#b42a58; --ok:#2f8f5b; --warn:#b7791f; --gold:#f5b942;
+  --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--font);color:var(--ink);background:var(--bg);
+  background-image:radial-gradient(1100px 600px at 50% -10%,var(--bg2),transparent 70%);
+  line-height:1.45;overflow:hidden;
+  user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.screen{position:fixed;inset:0;display:none;padding:3vmin;align-items:center;justify-content:center}
+.screen.on{display:flex}
+
+/* ---- NÚT CHỌN CƠ SỞ GÓC TRÊN PHẢI (Z-INDEX CAO, BẤM NHẠY) ---- */
+.br-badge{
+  position:fixed;top:2.2vmin;right:2.2vmin;z-index:55;
+  display:inline-flex;align-items:center;gap:1vmin;
+  background:linear-gradient(135deg, rgba(61,31,77,.88), rgba(32,14,44,.95));
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1.5px solid rgba(245,185,66,.55);color:#fff;
+  font:inherit;font-size:1.85vmin;font-weight:700;
+  padding:.9vmin 1.8vmin .9vmin 1.4vmin;border-radius:99px;cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.15);
+  transition:all .18s ease;
+}
+.br-badge *{pointer-events:none}
+.br-badge.hidden-kiosk{opacity:0;pointer-events:none}
+.br-badge.locked{border-color:rgba(245,185,66,.35)}
+.br-badge:hover{
+  border-color:var(--gold);transform:translateY(-1px);
+  box-shadow:0 10px 28px rgba(245,185,66,.28);
+}
+.br-badge:active{transform:scale(.95)}
+.br-badge .dot{
+  width:1vmin;height:1vmin;border-radius:50%;background:#22c55e;
+  box-shadow:0 0 10px #22c55e;flex:none;
+}
+.br-badge .lock-ico{font-size:1.55vmin;opacity:.9;margin-left:.2vmin}
+
+/* ---- POPUP DANH SÁCH CƠ SỞ & XÁC THỰC PIN ---- */
+.br-picker{
+  position:fixed;inset:0;background:rgba(14,6,22,.88);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  display:none;align-items:center;justify-content:center;z-index:90;padding:3vmin;
+}
+.br-picker.on{display:flex;animation:fade .2s ease}
+.br-box{
+  background:linear-gradient(165deg,#3a1c4b 0%,#210f2d 100%);
+  border:1.5px solid rgba(245,185,66,.6);
+  border-radius:24px;padding:3.2vmin;max-width:500px;width:100%;color:#fff;
+  box-shadow:0 30px 80px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.15);
+  animation:popIn .22s cubic-bezier(.16,1,.3,1);
+}
+@keyframes popIn{from{opacity:0;transform:scale(.94) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.br-head{
+  display:flex;align-items:flex-start;justify-content:space-between;gap:1.5vmin;
+  text-align:left;margin-bottom:2vmin;padding-bottom:1.6vmin;
+  border-bottom:1px solid rgba(255,255,255,.1);
+}
+.br-head-title{display:flex;align-items:center;gap:1.4vmin}
+.br-head-ico{
+  width:5.4vmin;height:5.4vmin;border-radius:14px;flex:none;
+  background:linear-gradient(135deg,rgba(245,185,66,.22),rgba(212,54,107,.22));
+  border:1px solid rgba(245,185,66,.4);display:grid;place-items:center;font-size:2.6vmin;
+}
+.br-head h2{margin:0;font-size:2.6vmin;font-weight:800;color:var(--gold);letter-spacing:.2px}
+.br-head p{margin:.3vmin 0 0;font-size:1.75vmin;color:rgba(255,255,255,.78);line-height:1.35}
+.br-close{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;
+  width:4.4vmin;height:4.4vmin;border-radius:50%;display:grid;place-items:center;
+  font:inherit;font-size:1.9vmin;cursor:pointer;flex:none;
+}
+.br-close:hover{background:rgba(255,255,255,.25)}
+
+/* Bàn phím PIN */
+.pin-gate{text-align:center}
+.pin-dots{display:flex;justify-content:center;gap:1.6vmin;margin:1.5vmin 0 1vmin}
+.pin-dots span{
+  width:2.5vmin;height:2.5vmin;border-radius:50%;
+  border:2px solid rgba(245,185,66,.6);background:rgba(255,255,255,.08);
+  transition:all .15s;
+}
+.pin-dots span.filled{background:var(--gold);border-color:var(--gold);box-shadow:0 0 12px rgba(245,185,66,.6)}
+.pin-err{min-height:2.8vmin;font-size:1.85vmin;color:#fda4af;font-weight:600;margin-bottom:1.2vmin}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2vmin;max-width:350px;margin:0 auto}
+.pin-pad button{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);
+  color:#fff;font:inherit;font-size:3vmin;font-weight:700;padding:1.5vmin 0;
+  border-radius:12px;cursor:pointer;transition:transform .08s, background .12s;
+}
+.pin-pad button:hover{background:rgba(255,255,255,.2)}
+.pin-pad button:active{background:rgba(245,185,66,.35);transform:scale(.95)}
+.pin-pad button.fn{font-size:2vmin;background:rgba(255,255,255,.06);color:#e2d9ea}
+
+/* Danh sách cơ sở sau khi mở khóa */
+.br-list{
+  display:flex;flex-direction:column;gap:1.2vmin;
+  max-height:46vh;overflow-y:auto;padding-right:.4vmin;
+}
+.br-item{
+  position:relative;width:100%;text-align:left;
+  background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.12);
+  color:#fff;font:inherit;padding:1.5vmin 2vmin;border-radius:16px;
+  cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:1.5vmin;
+  transition:all .18s ease;
+}
+.br-item:hover{background:rgba(255,255,255,.14);border-color:rgba(245,185,66,.6);transform:translateX(3px)}
+.br-item.active{
+  background:linear-gradient(135deg, rgba(212,54,107,.28), rgba(245,185,66,.16));
+  border-color:var(--gold);box-shadow:0 8px 22px rgba(212,54,107,.22);
+}
+.br-item-left{display:flex;align-items:center;gap:1.5vmin;min-width:0}
+.br-item-num{
+  width:4.2vmin;height:4.2vmin;border-radius:12px;flex:none;
+  background:rgba(255,255,255,.1);color:var(--gold);
+  display:grid;place-items:center;font-weight:800;font-size:1.9vmin;
+}
+.br-item.active .br-item-num{background:var(--gold);color:#251130}
+.br-item-info{min-width:0}
+.br-item-name{font-size:2.1vmin;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br-item-sub{font-size:1.6vmin;color:rgba(255,255,255,.65);margin-top:.2vmin;display:flex;align-items:center;gap:.8vmin}
+.br-code-pill{background:rgba(0,0,0,.3);padding:.15vmin .8vmin;border-radius:6px;font-family:monospace;font-size:1.5vmin;color:#fde047}
+.br-item-status{
+  flex:none;font-size:1.6vmin;font-weight:700;padding:.5vmin 1.2vmin;border-radius:99px;
+  background:rgba(255,255,255,.08);color:rgba(255,255,255,.7);
+}
+.br-item.active .br-item-status{background:var(--ok);color:#fff}
+
+.kiosk-opt{
+  margin-top:2vmin;padding-top:1.6vmin;border-top:1px solid rgba(255,255,255,.1);
+  display:flex;align-items:center;justify-content:space-between;gap:1.5vmin;
+  font-size:1.8vmin;color:rgba(255,255,255,.85);text-align:left;cursor:pointer;
+}
+.kiosk-opt input{width:2.4vmin;height:2.4vmin;accent-color:var(--gold);cursor:pointer;flex:none}
+
+/* ---- chờ ---- */
+#idle{flex-direction:column;text-align:center;color:#f3e9f7;gap:1.2vmin}
+#idle img{width:16vmin;height:16vmin;object-fit:cover;border-radius:50%;border:3px solid rgba(255,255,255,.25);margin-bottom:2vmin;cursor:pointer}
+#idle h1{margin:0;font-size:6.4vmin;font-weight:800;letter-spacing:.3px;cursor:pointer}
+#idle .br-sub{
+  display:inline-flex;align-items:center;gap:.8vmin;
+  background:rgba(245,185,66,.14);border:1px solid rgba(245,185,66,.4);
+  padding:.6vmin 2.2vmin;border-radius:99px;
+  font-size:2.4vmin;font-weight:700;color:var(--gold);margin:.4vmin 0;
+}
+#idle p{margin:0;font-size:3vmin;opacity:.75}
+#idle .hi{margin-top:4vmin;font-size:2.6vmin;opacity:.55}
+
+/* ---- thanh toán ---- */
+#pay{gap:3vmin;align-items:stretch}
+.bill{
+  flex:1 1 0;min-width:0;max-width:46vw;background:var(--paper);border-radius:8px;padding:3vmin;
+  display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.4);
+}
+.bill h2{margin:0;font-size:2.6vmin;font-weight:700}
+.bill .sub{font-size:2vmin;color:var(--muted);margin-top:.4vmin}
+.lines{flex:1;overflow:hidden;margin:2vmin 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:1.2vmin 0}
+.ln{display:flex;gap:1.4vmin;padding:.7vmin 0;font-size:2.4vmin}
+.ln .n{flex:1;min-width:0}
+.ln .n small{display:block;font-size:1.8vmin;color:var(--muted)}
+.ln .q{color:var(--muted);white-space:nowrap}
+.ln .m{font-weight:600;white-space:nowrap}
+.more{font-size:2vmin;color:var(--muted);text-align:center;padding-top:.8vmin}
+.sum div{display:flex;justify-content:space-between;font-size:2.4vmin;padding:.4vmin 0}
+.sum .disc{color:var(--warn)}
+.sum .tot{font-size:3.6vmin;font-weight:800;border-top:2px solid var(--ink);margin-top:1vmin;padding-top:1.2vmin}
+.sum .tot span:last-child{color:var(--rose-d)}
+
+.qrbox{
+  flex:1 1 0;min-width:0;max-width:46vw;background:#fff;border-radius:8px;padding:3vmin;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4)
+}
+.qrbox h2{margin:0;font-size:3.2vmin}
+.qrbox .hint{margin:.6vmin 0 1.6vmin;font-size:2.1vmin;color:var(--muted)}
+.tabs{display:flex;gap:1vmin;flex-wrap:wrap;justify-content:center;margin-bottom:1.4vmin}
+.tabs button{font:inherit;font-size:2vmin;border:1px solid var(--line);background:#fff;border-radius:99px;padding:.8vmin 2vmin;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qr{width:min(46vh,100%);aspect-ratio:1/1;display:grid;place-items:center}
+.qr img{width:100%;height:100%;object-fit:contain;display:block}
+.qr .fail{font-size:2.2vmin;color:var(--muted);padding:2vmin}
+.info{margin-top:1.8vmin;font-size:2.3vmin;line-height:1.5}
+.info b{font-weight:700}
+.info .acc{font-size:3vmin;font-weight:800;letter-spacing:.5px}
+.nobank{font-size:2.6vmin;color:var(--muted)}
+.cashamt{font-size:7vmin;font-weight:800;color:var(--rose-d);margin-top:1vmin}
+
+/* ---- đã thanh toán ---- */
+#paid{flex-direction:column;text-align:center;color:#fff;gap:1.2vmin}
+#paid .tick{width:18vmin;height:18vmin;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-bottom:2vmin}
+#paid .tick svg{width:55%;height:55%}
+#paid h1{margin:0;font-size:6vmin;font-weight:800}
+#paid p{margin:0;font-size:3vmin;opacity:.8}
+#paid .amt{font-size:4.4vmin;font-weight:700;margin-top:1vmin}
+
+/* ---- Banner vòng quay ---- */
+.wheel-banner{
+  margin-top:1.8vmin;display:flex;align-items:center;justify-content:space-between;gap:2vmin;
+  background:linear-gradient(135deg,#2e1065,#4c1d95);border:2px solid var(--gold);
+  border-radius:14px;padding:1.8vmin 2.4vmin;text-align:left;color:#fff;cursor:pointer;
+  box-shadow:0 8px 24px rgba(46,16,101,.35);transition:transform .12s;
+  max-width:680px;width:100%;
+}
+.wheel-banner:active{transform:scale(.97)}
+.wheel-banner-text b{display:block;font-size:2.5vmin;font-weight:800;color:var(--gold)}
+.wheel-banner-text span{display:block;font-size:1.85vmin;opacity:.9;margin-top:.3vmin}
+.wheel-banner-cta{
+  flex:none;background:linear-gradient(180deg,#f5b942,#d97706);color:#2b1438;
+  font-weight:800;font-size:2.1vmin;padding:1.2vmin 2.2vmin;border-radius:99px;
+  box-shadow:0 4px 12px rgba(245,185,66,.4);white-space:nowrap;
+  animation:pulseBtn 1.8s infinite;
+}
+@keyframes pulseBtn{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.won-badge{
+  margin-top:1.8vmin;background:rgba(245,185,66,.15);border:1.5px solid var(--gold);
+  color:var(--gold);padding:1.4vmin 2.8vmin;border-radius:12px;font-size:2.3vmin;font-weight:700;
+}
+
+/* ---- MÀN HÌNH VÒNG QUAY ---- */
+#wheelScreen{
+  flex-direction:column;text-align:center;color:#fff;
+  background:radial-gradient(circle at 50% 25%, #4c1d95 0%, #2a1535 75%);
+  z-index:30;
+}
+.wheel-top-bar{position:absolute;top:2.4vmin;left:50%;transform:translateX(-50%);display:flex;gap:1.2vmin;z-index:40}
+.wheel-close-btn{
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;
+  font:inherit;font-size:2vmin;padding:.9vmin 2.4vmin;border-radius:99px;cursor:pointer;
+}
+.wheel-head h1{margin:0;font-size:4.6vmin;font-weight:800;color:var(--gold);text-shadow:0 2px 12px rgba(245,185,66,.4)}
+.wheel-head p{margin:.5vmin 0 1.4vmin;font-size:2.2vmin;opacity:.9}
+.phone-tag{
+  display:inline-flex;align-items:center;gap:1vmin;
+  background:rgba(255,255,255,.12);border:1px solid rgba(245,185,66,.5);
+  padding:.7vmin 2vmin;border-radius:99px;font-size:2vmin;color:#fde047;margin-bottom:1vmin;
+}
+.phone-tag button{background:none;border:none;color:#fff;text-decoration:underline;font:inherit;font-size:1.8vmin;cursor:pointer;opacity:.85}
+.wheel-stage{
+  position:relative;width:min(50vh, 70vw);height:min(50vh, 70vw);
+  display:flex;align-items:center;justify-content:center;margin:1vmin 0 2.2vmin;
+}
+.wheel-pointer{
+  position:absolute;top:-2.2vmin;left:50%;transform:translateX(-50%);
+  width:0;height:0;border-left:2.4vmin solid transparent;border-right:2.4vmin solid transparent;
+  border-top:4.6vmin solid var(--rose);filter:drop-shadow(0 4px 6px rgba(0,0,0,.6));z-index:20;
+}
+.wheel-pointer::after{
+  content:'';position:absolute;top:-5vmin;left:-1.1vmin;width:2.2vmin;height:2.2vmin;
+  background:#fff;border-radius:50%;
+}
+.wheel-ring{
+  width:100%;height:100%;border-radius:50%;padding:1.4vmin;
+  background:linear-gradient(145deg,#fde047,#b45309);
+  box-shadow:0 0 45px rgba(245,185,66,.4), inset 0 0 15px rgba(0,0,0,.5);
+}
+#wheelCanvas{width:100%;height:100%;border-radius:50%;display:block;transition:transform 5s cubic-bezier(0.15, 0.85, 0.15, 1)}
+.wheel-hub{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:18%;height:18%;border-radius:50%;
+  background:radial-gradient(circle,#fff,#f3e9f7);border:4px solid #b45309;
+  box-shadow:0 4px 15px rgba(0,0,0,.5);display:grid;place-items:center;
+  font-weight:800;font-size:2.2vmin;color:var(--rose-d);z-index:15;cursor:pointer;
+}
+.spin-btn{
+  background:linear-gradient(180deg,var(--rose) 0%,var(--rose-d) 100%);
+  color:#fff;border:3px solid var(--gold);padding:1.8vmin 5.5vmin;
+  font:inherit;font-size:2.8vmin;font-weight:800;border-radius:99px;cursor:pointer;
+  box-shadow:0 10px 30px rgba(212,54,107,.55);letter-spacing:.5px;
+}
+.spin-btn:disabled{opacity:.55;cursor:not-allowed}
+
+/* ---- POPUP SĐT & TRÚNG THƯỞNG ---- */
+.phone-modal,.prize-popup{
+  position:fixed;inset:0;background:rgba(20,10,28,.88);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;z-index:75;padding:3vmin;
+}
+.phone-modal.on,.prize-popup.on{display:flex;animation:fade .25s ease}
+.phone-box{
+  background:linear-gradient(160deg,#3d1f4d,#2a1535);border:2px solid var(--gold);
+  border-radius:20px;padding:3vmin;max-width:440px;width:100%;text-align:center;color:#fff;
+  box-shadow:0 25px 60px rgba(0,0,0,.75);
+}
+.phone-box h2{margin:0;font-size:3.2vmin;font-weight:800;color:var(--gold)}
+.phone-box p{margin:.6vmin 0 1.8vmin;font-size:2vmin;opacity:.85}
+.phone-display{
+  background:#fff;color:var(--ink);border-radius:12px;padding:1.4vmin 2vmin;
+  font-size:3.8vmin;font-weight:800;letter-spacing:2px;min-height:6.8vmin;
+  display:flex;align-items:center;justify-content:center;margin-bottom:1vmin;
+}
+.phone-display.placeholder{color:#a89fb0;font-weight:600;font-size:2.4vmin;letter-spacing:0}
+.phone-err{min-height:2.8vmin;font-size:1.9vmin;color:#fda4af;font-weight:600;margin-bottom:1vmin}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2vmin;margin-bottom:1.8vmin}
+.keypad button{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
+  color:#fff;font:inherit;font-size:3.2vmin;font-weight:700;padding:1.6vmin 0;border-radius:12px;cursor:pointer;
+}
+.keypad button.fn{font-size:2.2vmin;background:rgba(255,255,255,.06);color:#e2d9ea}
+.phone-actions{display:flex;gap:1.2vmin}
+.phone-actions button{flex:1;padding:1.6vmin;border-radius:12px;font:inherit;font-size:2.3vmin;font-weight:800;cursor:pointer;border:none}
+.phone-cancel{background:rgba(255,255,255,.15);color:#fff}
+.phone-submit{background:linear-gradient(180deg,#f5b942,#d97706);color:#2b1438}
+.prize-popup{z-index:80}
+.prize-card{
+  background:linear-gradient(160deg,#3d1f4d,#2a1535);border:2px solid var(--gold);
+  border-radius:20px;padding:4vmin;max-width:520px;width:100%;text-align:center;color:#fff;
+  box-shadow:0 25px 60px rgba(0,0,0,.7);
+}
+.prize-card .ico{font-size:8vmin;margin-bottom:1vmin}
+.prize-card .lbl{font-size:2.6vmin;opacity:.85}
+.prize-card .win{font-size:4.4vmin;font-weight:800;color:var(--gold);margin:1.2vmin 0;line-height:1.2}
+.prize-card .sub{font-size:2.1vmin;opacity:.8;margin-bottom:2.5vmin}
+.prize-card .okbtn{background:var(--ok);color:#fff;border:none;padding:1.6vmin 4vmin;border-radius:12px;font:inherit;font-size:2.4vmin;font-weight:700;cursor:pointer}
+
+/* ---- CHẤM CÔNG ---- */
+.att-fab{
+  position:fixed;top:2.2vmin;left:2.2vmin;z-index:55;
+  display:inline-flex;align-items:center;gap:.9vmin;
+  background:linear-gradient(135deg, rgba(61,31,77,.88), rgba(32,14,44,.95));
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1.5px solid rgba(255,255,255,.25);color:#fff;
+  font:inherit;font-size:1.85vmin;font-weight:700;
+  padding:.9vmin 1.9vmin;border-radius:99px;cursor:pointer;
+  box-shadow:0 8px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.att-modal{
+  position:fixed;inset:0;background:rgba(18,8,26,.9);backdrop-filter:blur(8px);
+  display:none;align-items:center;justify-content:center;z-index:85;padding:3vmin;
+}
+.att-modal.on{display:flex}
+.att-card{
+  background:linear-gradient(160deg,#3d1f4d,#251130);border:2px solid rgba(245,185,66,.65);
+  border-radius:22px;padding:3vmin;max-width:560px;width:100%;text-align:center;color:#fff;
+}
+.att-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5vmin}
+.att-header h2{margin:0;font-size:2.9vmin;font-weight:800;color:var(--gold)}
+.att-close{background:rgba(255,255,255,.15);border:none;color:#fff;font:inherit;font-size:2vmin;padding:.7vmin 1.8vmin;border-radius:99px;cursor:pointer}
+.att-tabs{display:flex;gap:1vmin;background:rgba(0,0,0,.25);padding:.6vmin;border-radius:12px;margin-bottom:1.8vmin}
+.att-tabs button{flex:1;background:transparent;border:none;color:rgba(255,255,255,.75);font:inherit;font-size:2vmin;font-weight:700;padding:1vmin;border-radius:9px;cursor:pointer}
+.att-tabs button.active{background:var(--rose);color:#fff}
+.cam-wrap{
+  position:relative;width:min(38vh, 66vw);height:min(38vh, 66vw);margin:0 auto 1.8vmin;
+  border-radius:50%;overflow:hidden;border:4px solid var(--gold);background:#12081a;
+}
+.cam-wrap video, .cam-wrap canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam-guide{position:absolute;inset:10%;border:2px dashed rgba(255,255,255,.55);border-radius:50%;pointer-events:none;z-index:5}
+.cam-wrap.ok{border-color:#22c55e}
+.att-status{font-size:2.2vmin;font-weight:700;min-height:3.2vmin;margin-bottom:1.2vmin;color:#fde047}
+.att-sub{font-size:1.85vmin;opacity:.8;margin-bottom:1.5vmin}
+.enroll-form{display:flex;flex-direction:column;gap:1.2vmin;text-align:left;margin-top:1vmin}
+.enroll-form label{font-size:1.85vmin;opacity:.9;font-weight:600}
+.enroll-form select, .enroll-form input{width:100%;padding:1.3vmin 1.6vmin;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:2.1vmin}
+.enroll-form select option{background:#2a1535;color:#fff}
+.att-primary-btn{background:linear-gradient(180deg,#f5b942,#d97706);color:#2b1438;border:none;padding:1.5vmin 3vmin;border-radius:12px;font:inherit;font-size:2.3vmin;font-weight:800;cursor:pointer;margin-top:.6vmin}
+
+@media (orientation:portrait),(max-width:760px){
+  body{overflow:auto}
+  .screen{position:static;min-height:100vh;padding:4vw}
+  #wheelScreen{position:fixed;inset:0}
+  #pay{flex-direction:column;align-items:stretch}
+  .bill,.qrbox{max-width:none}
+  .qr{width:min(80vw,380px)}
+}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body>
+
+<button type="button" class="att-fab" id="openAttBtn" title="Chấm công khuôn mặt nhân viên">
+  <span>📷</span><span>Chấm công</span>
+</button>
+
+<!-- NÚT HIỂN THỊ CƠ SỞ (CÓ KHÓA CHỐNG BẤM NHẦM) -->
+<button type="button" class="br-badge" id="openBrBtn" title="Bấm để mở khóa bằng PIN quản lý (9999)">
+  <span class="dot"></span>
+  <span id="brBadgeLabel">Đang tải cơ sở...</span>
+  <span class="lock-ico" id="brLockIcon">🔒</span>
+</button>
+
+<!-- POPUP XÁC THỰC PIN & CHỌN CƠ SỞ -->
+<div class="br-picker" id="brPicker">
+  <div class="br-box">
+    <div class="br-head">
+      <div class="br-head-title">
+        <div class="br-head-ico" id="brModalIco">🔐</div>
+        <div>
+          <h2 id="brModalTitle">Xác thực đổi cơ sở</h2>
+          <p id="brPickerHint">Nhập mã PIN quản lý (9999) để mở khóa</p>
+        </div>
+      </div>
+      <button type="button" class="br-close" id="closeBrBtn" title="Đóng">✕</button>
+    </div>
+
+    <!-- Bước 1: Nhập PIN bảo vệ -->
+    <div class="pin-gate" id="brPinGate">
+      <div class="pin-dots" id="brPinDots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="pin-err" id="brPinErr"></div>
+      <div class="pin-pad" id="brPinPad">
+        <button type="button" data-p="1">1</button><button type="button" data-p="2">2</button><button type="button" data-p="3">3</button>
+        <button type="button" data-p="4">4</button><button type="button" data-p="5">5</button><button type="button" data-p="6">6</button>
+        <button type="button" data-p="7">7</button><button type="button" data-p="8">8</button><button type="button" data-p="9">9</button>
+        <button type="button" class="fn" data-p="clear">Xóa</button><button type="button" data-p="0">0</button><button type="button" class="fn" data-p="back">⌫</button>
+      </div>
+    </div>
+
+    <!-- Bước 2: Danh sách cơ sở sau khi mở khóa -->
+    <div id="brSelectPane" hidden>
+      <div class="br-list" id="brList"></div>
+      <label class="kiosk-opt">
+        <span><b>Chế độ Kiosk:</b> Ẩn nút chuyển cơ sở ở góc màn hình (chạm 5 lần vào tên quán để mở lại)</span>
+        <input type="checkbox" id="kioskHideCheck">
+      </label>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP CHẤM CÔNG -->
+<div class="att-modal" id="attModal">
+  <div class="att-card">
+    <div class="att-header">
+      <h2>📸 Chấm công khuôn mặt</h2>
+      <button type="button" class="att-close" id="closeAttBtn">✕ Đóng</button>
+    </div>
+    <div class="att-tabs">
+      <button type="button" class="active" id="tabScanBtn">Quét chấm công</button>
+      <button type="button" id="tabEnrollBtn">Đăng ký khuôn mặt</button>
+    </div>
+    <div class="cam-wrap" id="camWrap">
+      <video id="attVideo" autoplay muted playsinline></video>
+      <canvas id="attOverlay"></canvas>
+      <div class="cam-guide"></div>
+    </div>
+    <div class="att-status" id="attStatus">Đang khởi động camera & AI...</div>
+    <div id="attScanPane">
+      <div class="att-sub">Đưa khuôn mặt vào khung tròn — hệ thống tự nhận diện Vào ca / Tan ca</div>
+    </div>
+    <div id="attEnrollPane" hidden>
+      <div class="enroll-form">
+        <div>
+          <label>Chọn nhân viên:</label>
+          <select id="enrollStaffSelect"></select>
+        </div>
+        <div>
+          <label>Mã PIN xác thực (PIN nhân viên hoặc 9999):</label>
+          <input type="password" id="enrollPinInput" inputmode="numeric" maxlength="6" placeholder="Nhập mã PIN...">
+        </div>
+        <button type="button" class="att-primary-btn" id="doEnrollBtn">📸 Chụp & Lưu khuôn mặt mẫu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="screen" id="idle">
+  <img id="logo" alt="" hidden>
+  <h1 id="brand" title="Chạm 5 lần để mở cài đặt cơ sở">Karaoke</h1>
+  <div class="br-sub" id="idleBranchName" hidden></div>
+  <p id="tag"></p>
+  <p class="hi">Chúc quý khách hát vui vẻ</p>
+  <div id="idleWheel"></div>
+</section>
+
+<section class="screen" id="pay" aria-live="polite">
+  <div class="bill">
+    <h2 id="billTitle">Hóa đơn</h2>
+    <div class="sub" id="billSub"></div>
+    <div class="lines" id="lines"></div>
+    <div class="sum" id="sum"></div>
+  </div>
+  <div class="qrbox" id="qrbox"></div>
+</section>
+
+<section class="screen" id="paid" aria-live="polite">
+  <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h1>Đã thanh toán</h1>
+  <p id="paidSub">Cảm ơn quý khách, hẹn gặp lại!</p>
+  <div class="amt" id="paidAmt"></div>
+  <div id="paidWheel"></div>
+</section>
+
+<div class="phone-modal" id="phoneModal">
+  <div class="phone-box">
+    <h2>📱 Nhập số điện thoại</h2>
+    <p>Mỗi số điện thoại chỉ được tham gia quay <b>1 lần duy nhất</b></p>
+    <div class="phone-display placeholder" id="phoneDisplay">Nhập SĐT 10 số (09xx...)</div>
+    <div class="phone-err" id="phoneErr"></div>
+    <div class="keypad" id="phoneKeypad">
+      <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+      <button type="button" class="fn" data-k="clear">Xóa hết</button><button type="button" data-k="0">0</button><button type="button" class="fn" data-k="back">⌫</button>
+    </div>
+    <div class="phone-actions">
+      <button type="button" class="phone-cancel" id="phoneCancelBtn">Hủy</button>
+      <button type="button" class="phone-submit" id="phoneSubmitBtn">Tiếp tục quay ➔</button>
+    </div>
+  </div>
+</div>
+
+<section class="screen" id="wheelScreen" aria-live="polite">
+  <div class="wheel-top-bar">
+    <button type="button" class="wheel-close-btn" id="closeWheelBtn">✕ Quay lại</button>
+  </div>
+  <div class="wheel-head">
+    <h1 id="wheelHeading">🎡 VÒNG QUAY MAY MẮN</h1>
+    <div class="phone-tag">
+      <span>📱 SĐT: <b id="activePhoneLabel"></b></span>
+      <button type="button" id="changePhoneBtn">Đổi SĐT</button>
+    </div>
+    <p id="wheelSubHeading">Chạm trực tiếp vào nút <b>QUAY NGAY</b> trên màn hình để nhận ưu đãi!</p>
+  </div>
+  <div class="wheel-stage">
+    <div class="wheel-pointer"></div>
+    <div class="wheel-ring">
+      <canvas id="wheelCanvas" width="520" height="520"></canvas>
+    </div>
+    <div class="wheel-hub" id="wheelHub">QUAY</div>
+  </div>
+  <button type="button" class="spin-btn" id="spinBtn">👆 CHẠM ĐỂ QUAY</button>
+</section>
+
+<div class="prize-popup" id="prizePopup">
+  <div class="prize-card">
+    <div class="ico">🎉</div>
+    <div class="lbl">Chúc mừng quý khách trúng thưởng</div>
+    <div class="win" id="wonPrizeLabel">Giảm 50.000đ</div>
+    <div class="sub" id="wonPrizeNote">Ưu đãi đã được ghi nhận! Màn hình sẽ tự chuyển sau <b id="prizeCountdown">6</b>s...</div>
+    <button type="button" class="okbtn" id="prizeDoneBtn">Hoàn tất</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js" onerror="window.__noSocket=1"></script>
+<script>
+(function(){
+  const $ = s => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const DEMO = params.get('demo') === '1';
+  let br = (params.get('br') || params.get('branch') || localStorage.getItem('kara_display_br') || '').trim();
+  let hideBrBtn = localStorage.getItem('kara_hide_br_btn') === '1';
+  const money = n => Number(n||0).toLocaleString('vi-VN') + 'đ';
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const methodName = { cash:'Tiền mặt', bank:'Chuyển khoản', card:'Thẻ' };
+  let site = null, doc = null, bankIdx = 0, sig = '', idleTimer = null, lastBankId = '', firstLoad = true;
+  
+  let spunRewards = new Map();
+  let usedPhones = new Set();
+  try {
+    const savedPhones = JSON.parse(localStorage.getItem('kara_wheel_phones') || '[]');
+    if (Array.isArray(savedPhones)) savedPhones.forEach(p => usedPhones.add(p));
+  } catch(e){}
+  function saveUsedPhone(p){
+    usedPhones.add(p);
+    try { localStorage.setItem('kara_wheel_phones', JSON.stringify([...usedPhones])); } catch(e){}
+  }
+
+  function show(id){
+    ['idle','pay','paid','wheelScreen'].forEach(k => $('#' + k).classList.toggle('on', k === id));
+  }
+
+  /* ---- KHÓA PIN & CHỌN CƠ SỞ CHỐNG BẤM NHẦM ---- */
+  let pinBuffer = '';
+  let isBranchLocked = Boolean(localStorage.getItem('kara_display_br') || params.get('br'));
+
+  function getValidPins(){
+    const pins = ['9999'];
+    if (site){
+      if (site.adminPin) pins.push(String(site.adminPin));
+      if (site.pin) pins.push(String(site.pin));
+    }
+    const b = branchInfo();
+    if (b && b.pin) pins.push(String(b.pin));
+    return pins;
+  }
+
+  function updatePinDots(){
+    const spans = $('#brPinDots').querySelectorAll('span');
+    spans.forEach((sp, i) => sp.classList.toggle('filled', i < pinBuffer.length));
+  }
+
+  function renderBranchList(){
+    const brs = (site && site.branches) || [];
+    $('#brList').innerHTML = brs.length
+      ? brs.map((b, idx) => {
+          const isCur = b.id === br;
+          const bankCount = (b.banks || []).filter(x => x && x.on !== false && x.bin && x.acc).length;
+          return `<button type="button" class="br-item ${isCur ? 'active' : ''}" data-pick-br="${esc(b.id)}">
+            <div class="br-item-left">
+              <div class="br-item-num">${idx + 1}</div>
+              <div class="br-item-info">
+                <div class="br-item-name">${esc(b.name || 'Cơ sở ' + (idx + 1))}</div>
+                <div class="br-item-sub">
+                  <span>Mã: <span class="br-code-pill">${esc(b.id)}</span></span>
+                  <span>· ${bankCount > 0 ? bankCount + ' ngân hàng QR' : 'Chưa gắn QR'}</span>
+                </div>
+              </div>
+            </div>
+            <div class="br-item-status">${isCur ? '🔒 Đang khóa' : 'Chuyển sang'}</div>
+          </button>`;
+        }).join('')
+      : '<div style="opacity:.75;padding:2vmin;text-align:center">Chưa có cơ sở nào trong cấu hình hệ thống</div>';
+
+    $('#brList').querySelectorAll('[data-pick-br]').forEach(btn => {
+      btn.onclick = () => selectBranch(btn.getAttribute('data-pick-br'));
+    });
+  }
+
+  function openBranchPicker(customHint, skipPin){
+    pinBuffer = '';
+    updatePinDots();
+    $('#brPinErr').textContent = '';
+    $('#kioskHideCheck').checked = hideBrBtn;
+
+    if (skipPin || !isBranchLocked){
+      $('#brModalIco').textContent = '🏢';
+      $('#brModalTitle').textContent = 'Chọn cơ sở hiển thị';
+      $('#brPickerHint').textContent = customHint || 'Chọn cơ sở để khóa cố định cho màn hình quầy này';
+      $('#brPinGate').hidden = true;
+      $('#brSelectPane').hidden = false;
+      renderBranchList();
+    } else {
+      $('#brModalIco').textContent = '🔐';
+      $('#brModalTitle').textContent = 'Màn hình đang khóa cơ sở';
+      $('#brPickerHint').textContent = customHint || 'Nhập mã PIN quản lý (9999) để mở khóa';
+      $('#brPinGate').hidden = false;
+      $('#brSelectPane').hidden = true;
+    }
+    $('#brPicker').classList.add('on');
+  }
+
+  function enterPinDigit(p){
+    $('#brPinErr').textContent = '';
+    if (p === 'clear') pinBuffer = '';
+    else if (p === 'back') pinBuffer = pinBuffer.slice(0, -1);
+    else if (/^\d$/.test(p) && pinBuffer.length < 4) pinBuffer += p;
+    updatePinDots();
+
+    if (pinBuffer.length === 4){
+      if (getValidPins().includes(pinBuffer)){
+        $('#brModalIco').textContent = '🔓';
+        $('#brModalTitle').textContent = 'Đã mở khóa — Chọn cơ sở';
+        $('#brPickerHint').textContent = 'Bấm chọn cơ sở mới, hệ thống sẽ tự khóa lại ngay';
+        $('#brPinGate').hidden = true;
+        $('#brSelectPane').hidden = false;
+        renderBranchList();
+      } else {
+        $('#brPinErr').textContent = 'Sai mã PIN quản lý! (Mặc định là 9999)';
+        setTimeout(() => { pinBuffer = ''; updatePinDots(); }, 350);
+      }
+    }
+  }
+
+  $('#brPinPad').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-p]');
+    if (btn) enterPinDigit(btn.getAttribute('data-p'));
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!$('#brPicker').classList.contains('on') || $('#brPinGate').hidden) return;
+    if (e.key >= '0' && e.key <= '9') enterPinDigit(e.key);
+    else if (e.key === 'Backspace') enterPinDigit('back');
+    else if (e.key === 'Escape') $('#brPicker').classList.remove('on');
+  });
+
+  $('#kioskHideCheck').onchange = (e) => {
+    hideBrBtn = e.target.checked;
+    localStorage.setItem('kara_hide_br_btn', hideBrBtn ? '1' : '0');
+    applyBranchUI();
+  };
+
+  function selectBranch(newBr){
+    br = newBr;
+    isBranchLocked = true;
+    localStorage.setItem('kara_display_br', br);
+    const u = new URL(location.href);
+    u.searchParams.set('br', br);
+    history.replaceState(null, '', u.toString());
+    $('#brPicker').classList.remove('on');
+    sig = '';
+    firstLoad = true;
+    applyBranchUI();
+    loadWheel();
+    load();
+  }
+
+  $('#openBrBtn').addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openBranchPicker();
+  });
+  $('#closeBrBtn').onclick = () => $('#brPicker').classList.remove('on');
+  $('#brPicker').onclick = (e) => { if (e.target === $('#brPicker')) $('#brPicker').classList.remove('on'); };
+
+  let secretTaps = 0, secretTapTimer = null;
+  function handleSecretTap(e){
+    e.stopPropagation();
+    secretTaps++;
+    clearTimeout(secretTapTimer);
+    secretTapTimer = setTimeout(() => { secretTaps = 0; }, 1500);
+    if (secretTaps >= 5){
+      secretTaps = 0;
+      openBranchPicker('Mở khóa cài đặt cơ sở (Chế độ Kiosk)');
+    }
+  }
+  $('#brand').addEventListener('click', handleSecretTap);
+  $('#logo').addEventListener('click', handleSecretTap);
+
+  function applyBranchUI(){
+    const b = branchInfo();
+    const bName = b.name || br || 'Chưa chọn cơ sở';
+    $('#brBadgeLabel').textContent = bName;
+    $('#brLockIcon').textContent = isBranchLocked ? '🔒' : '🔓';
+    $('#openBrBtn').classList.toggle('locked', isBranchLocked);
+    $('#openBrBtn').classList.toggle('hidden-kiosk', hideBrBtn && isBranchLocked);
+
+    if (b.name){
+      $('#idleBranchName').textContent = `📍 ${b.name}`;
+      $('#idleBranchName').hidden = false;
+    } else {
+      $('#idleBranchName').hidden = true;
+    }
+    $('#brand').textContent = (site && site.brand) || b.name || 'Karaoke';
+    $('#tag').textContent = (site && site.tag) || '';
+    document.title = `${bName} · Màn hình khách`;
+  }
+
+  /* ---- ÂM THANH & VÒNG QUAY ---- */
+  let audioCtx = null;
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playTick(){
+    try{
+      ensureAudio();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(680, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(160, audioCtx.currentTime + 0.04);
+      gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.04);
+    }catch(e){}
+  }
+  function playWin(){
+    try{
+      ensureAudio();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.11);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime + i * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.11 + 0.4);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + i * 0.11);
+        osc.stop(audioCtx.currentTime + i * 0.11 + 0.4);
+      });
+    }catch(e){}
+  }
+
+  let wheel = null, currentRot = 0, isSpinning = false, prizeTimer = null, returnScreenAfterWheel = 'pay', currentPhoneInput = '', verifiedPhone = '';
+  const DEFAULT_PRIZES = [
+    { label: 'Giảm 20.000đ', weight: 30, color: '#d4366b', discount: 20000 },
+    { label: 'Giảm 50.000đ', weight: 15, color: '#7c3aed', discount: 50000 },
+    { label: 'Tặng 1 Đĩa Trái Cây', weight: 20, color: '#2f8f5b', discount: 0 },
+    { label: 'Giảm 10% Hóa Đơn', weight: 20, color: '#d97706', discount: 0 },
+    { label: 'Tặng 2 Nước Ngọt', weight: 10, color: '#2563eb', discount: 0 },
+    { label: 'Voucher Lần Sau 50K', weight: 5, color: '#db2777', discount: 0 }
+  ];
+
+  function getPrizes(){
+    if (wheel && Array.isArray(wheel.prizes) && wheel.prizes.length >= 2){
+      const palette = ['#d4366b','#7c3aed','#2f8f5b','#d97706','#2563eb','#db2777','#0891b2','#ea580c'];
+      return wheel.prizes.map((p, idx) => ({
+        label: p.label || p.name || ('Quà ' + (idx + 1)),
+        weight: Number(p.weight || p.rate || 10),
+        color: p.color || palette[idx % palette.length],
+        discount: Number(p.discount || p.value || 0),
+        raw: p
+      }));
+    }
+    return DEFAULT_PRIZES;
+  }
+
+  function drawWheel(){
+    const canvas = $('#wheelCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const items = getPrizes(), n = items.length, arc = (2 * Math.PI) / n;
+    const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 6;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < n; i++){
+      const ang = i * arc - Math.PI / 2;
+      ctx.beginPath(); ctx.fillStyle = items[i].color; ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, ang, ang + arc); ctx.closePath(); ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang + arc / 2);
+      ctx.textAlign = 'right'; ctx.fillStyle = '#fff';
+      ctx.font = "700 20px 'Be Vietnam Pro', sans-serif";
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 4;
+      ctx.fillText(items[i].label, r - 26, 7); ctx.restore();
+    }
+  }
+
+  function pickWeighted(items){
+    const total = items.reduce((s, x) => s + Math.max(0, Number(x.weight || 0)), 0);
+    if (total <= 0) return 0;
+    let rnd = Math.random() * total;
+    for (let i = 0; i < items.length; i++){ if (rnd < items[i].weight) return i; rnd -= items[i].weight; }
+    return 0;
+  }
+  function orderKey(d){ return !d ? 'demo' : (d.room || '') + '_' + (d.memo || ''); }
+
+  function updatePhoneUI(){
+    const disp = $('#phoneDisplay');
+    if (!currentPhoneInput){ disp.textContent = 'Nhập SĐT 10 số (09xx...)'; disp.classList.add('placeholder'); }
+    else { disp.textContent = currentPhoneInput; disp.classList.remove('placeholder'); }
+    $('#phoneErr').textContent = '';
+  }
+  function openPhoneGate(fromScreen){
+    returnScreenAfterWheel = fromScreen || 'pay';
+    clearTimeout(idleTimer); ensureAudio();
+    currentPhoneInput = ''; verifiedPhone = ''; updatePhoneUI();
+    $('#phoneSubmitBtn').disabled = false; $('#phoneSubmitBtn').textContent = 'Tiếp tục quay ➔';
+    $('#phoneModal').classList.add('on');
+  }
+  function closePhoneGate(){
+    $('#phoneModal').classList.remove('on');
+    if (returnScreenAfterWheel === 'paid') renderPaidScreen(doc);
+    else if (doc && doc.status === 'pay') renderPay(doc);
+    else show('idle');
+  }
+
+  $('#phoneKeypad').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-k]');
+    if (!btn) return;
+    const k = btn.getAttribute('data-k');
+    if (k === 'clear') currentPhoneInput = '';
+    else if (k === 'back') currentPhoneInput = currentPhoneInput.slice(0, -1);
+    else if (currentPhoneInput.length < 11) currentPhoneInput += k;
+    updatePhoneUI();
+  });
+  $('#phoneCancelBtn').onclick = closePhoneGate;
+  $('#changePhoneBtn').onclick = () => { if (!isSpinning) openPhoneGate(returnScreenAfterWheel); };
+
+  async function verifyAndEnterWheel(){
+    const phone = currentPhoneInput.trim();
+    if (!/^0\d{9}$/.test(phone)){ $('#phoneErr').textContent = 'Vui lòng nhập đúng SĐT Việt Nam (10 số)'; return; }
+    if (usedPhones.has(phone)){ $('#phoneErr').textContent = 'Số điện thoại này đã tham gia quay rồi!'; return; }
+    $('#phoneSubmitBtn').disabled = true; $('#phoneSubmitBtn').textContent = 'Đang kiểm tra...';
+    if (!DEMO){
+      try {
+        const res = await fetch('/api/wheel/check?br=' + encodeURIComponent(br) + '&phone=' + encodeURIComponent(phone)).then(r => r.json());
+        if (res && (res.used || res.ok === false)){
+          $('#phoneErr').textContent = res.message || 'Số điện thoại này đã hết lượt quay!';
+          $('#phoneSubmitBtn').disabled = false; $('#phoneSubmitBtn').textContent = 'Tiếp tục quay ➔';
+          return;
+        }
+      } catch(e){}
+    }
+    verifiedPhone = phone; $('#phoneModal').classList.remove('on'); openDirectWheel(returnScreenAfterWheel);
+  }
+  $('#phoneSubmitBtn').onclick = verifyAndEnterWheel;
+
+  function openDirectWheel(fromScreen){
+    if (!verifiedPhone){ openPhoneGate(fromScreen); return; }
+    returnScreenAfterWheel = fromScreen || 'pay';
+    clearTimeout(idleTimer); ensureAudio();
+    $('#activePhoneLabel').textContent = verifiedPhone;
+    $('#wheelHeading').textContent = '🎡 ' + ((wheel && wheel.title) || 'VÒNG QUAY MAY MẮN');
+    $('#wheelSubHeading').innerHTML = fromScreen === 'paid'
+      ? 'Cảm ơn quý khách đã thanh toán! Chạm <b>QUAY NGAY</b> để nhận quà tri ân tại quầy!'
+      : 'Chạm <b>QUAY NGAY</b> trước khi thanh toán — giảm giá tự động trừ vào hóa đơn!';
+    $('#closeWheelBtn').textContent = fromScreen === 'paid' ? '✕ Bỏ qua' : '✕ Quay lại hóa đơn';
+    $('#spinBtn').disabled = false; drawWheel(); show('wheelScreen');
+  }
+
+  async function notifyWheelWinToServer(prize, phase){
+    if (DEMO || !doc) return;
+    try{
+      await fetch('/api/wheel/spin', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ br, phone: verifiedPhone, room: doc.room || '', no: doc.memo || '', phase, prize: prize.raw || { label: prize.label, discount: prize.discount } })
+      });
+    }catch(e){}
+  }
+
+  function spinDirectWheel(){
+    if (!verifiedPhone){ openPhoneGate(returnScreenAfterWheel); return; }
+    if (isSpinning) return;
+    isSpinning = true; $('#spinBtn').disabled = true;
+    const items = getPrizes(), winIdx = pickWeighted(items), n = items.length, sliceDeg = 360 / n;
+    const targetCenter = winIdx * sliceDeg + sliceDeg / 2;
+    const jitter = (Math.random() - 0.5) * (sliceDeg * 0.55);
+    const desiredMod = (360 - targetCenter + jitter + 360) % 360;
+    const currentMod = currentRot % 360;
+    currentRot += 360 * 6 + ((desiredMod - currentMod + 360) % 360);
+    $('#wheelCanvas').style.transform = `rotate(${currentRot}deg)`;
+    let ticks = 0, maxTicks = 32;
+    (function tickLoop(){ if (ticks >= maxTicks) return; playTick(); ticks++; setTimeout(tickLoop, 40 + Math.pow(ticks / maxTicks, 2.5) * 320); })();
+    setTimeout(() => {
+      isSpinning = false;
+      const won = items[winIdx];
+      const phase = returnScreenAfterWheel === 'paid' ? 'after_pay' : 'before_pay';
+      saveUsedPhone(verifiedPhone);
+      if (doc) spunRewards.set(orderKey(doc), `${won.label} (SĐT: ${verifiedPhone})`);
+      playWin(); notifyWheelWinToServer(won, phase);
+      showPrizeResult(won);
+    }, 5100);
+  }
+
+  function showPrizeResult(won){
+    $('#wonPrizeLabel').textContent = won.label;
+    $('#wonPrizeNote').innerHTML = returnScreenAfterWheel === 'paid'
+      ? `SĐT <b>${esc(verifiedPhone)}</b> vui lòng nhận quà tại quầy! Tự đóng sau <b id="prizeCountdown">6</b>s...`
+      : `Ưu đãi cho SĐT <b>${esc(verifiedPhone)}</b> đã ghi nhận vào hóa đơn! Quay lại sau <b id="prizeCountdown">6</b>s...`;
+    $('#prizePopup').classList.add('on');
+    let sec = 6; clearInterval(prizeTimer);
+    prizeTimer = setInterval(() => {
+      sec--; const el = $('#prizeCountdown'); if (el) el.textContent = sec;
+      if (sec <= 0) finishWheelFlow();
+    }, 1000);
+  }
+
+  function finishWheelFlow(){
+    clearInterval(prizeTimer); $('#prizePopup').classList.remove('on'); verifiedPhone = '';
+    if (returnScreenAfterWheel === 'paid') renderPaidScreen(doc);
+    else if (doc && doc.status === 'pay') renderPay(doc);
+    else show('idle');
+  }
+
+  $('#spinBtn').onclick = spinDirectWheel;
+  $('#wheelHub').onclick = spinDirectWheel;
+  $('#prizeDoneBtn').onclick = finishWheelFlow;
+  $('#closeWheelBtn').onclick = () => { if (!isSpinning) finishWheelFlow(); };
+
+  function wheelHtml(d, mode){
+    const enabled = DEMO || (wheel && wheel.on);
+    if (!enabled) return '';
+    const alreadyWon = spunRewards.get(orderKey(d));
+    if (alreadyWon) return mode === 'paid' ? `<div class="won-badge">🎁 Đã nhận ưu đãi: ${esc(alreadyWon)}</div>` : '';
+    const title = (wheel && wheel.title) || 'Vòng quay may mắn';
+    const desc = mode === 'paid' ? 'Nhập SĐT để quay nhận quà tri ân tại quầy (1 lượt/SĐT)!' : 'Nhập SĐT để quay trực tiếp — giảm giá tự động trừ vào hóa đơn!';
+    return `<div class="wheel-banner" data-open-wheel="${mode}"><div class="wheel-banner-text"><b>🎡 ${esc(title)}</b><span>${desc}</span></div><div class="wheel-banner-cta">📱 NHẬP SĐT QUAY</div></div>`;
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-wheel]');
+    if (btn){ e.stopPropagation(); openPhoneGate(btn.getAttribute('data-open-wheel')); }
+  });
+
+  async function loadWheel(){
+    if (!br) return;
+    try { const r = await fetch('/api/wheel/config?br=' + encodeURIComponent(br)).then(r => r.json()); if (r.ok) wheel = r; } catch(e){}
+    if (doc && doc.status === 'pay') renderPay(doc);
+    if (doc && doc.status === 'paid') $('#paidWheel').innerHTML = wheelHtml(doc, 'paid');
+  }
+
+  /* ---- dữ liệu quán & tự động khóa cơ sở ---- */
+  async function loadSite(){
+    try {
+      const r = await fetch('/api/doc/site/config').then(r => r.json());
+      if (r.exists) site = r.data;
+    } catch(e){}
+    site = site || {};
+    const brs = site.branches || [];
+    if (site.logo){
+      try {
+        const m = await fetch('/api/doc/media/' + encodeURIComponent(site.logo)).then(r => r.json());
+        if (m.exists && m.data && m.data.data){ const im = $('#logo'); im.src = m.data.data; im.hidden = false; }
+      } catch(e){}
+    }
+
+    if (br && brs.some(b => b.id === br)){
+      isBranchLocked = true;
+      localStorage.setItem('kara_display_br', br);
+      applyBranchUI();
+    } else if (brs.length === 1){
+      br = brs[0].id;
+      isBranchLocked = true;
+      localStorage.setItem('kara_display_br', br);
+      applyBranchUI();
+    } else if (brs.length > 1){
+      const wrongMsg = br ? `Mã cơ sở "${br}" không tồn tại. Vui lòng chọn đúng cơ sở bên dưới:` : 'Thiết bị mới: Vui lòng chọn cơ sở để khóa cố định cho quầy này:';
+      br = brs[0].id;
+      isBranchLocked = false;
+      applyBranchUI();
+      openBranchPicker(wrongMsg, true);
+    } else {
+      br = br || 'b1';
+      applyBranchUI();
+    }
+  }
+  const branchInfo = () => ((site && site.branches) || []).find(b => b.id === br) || {};
+  const banksOf = () => (branchInfo().banks || []).filter(b => b && b.on !== false && b.bin && b.acc);
+
+  /* ---- vẽ màn hình ---- */
+  function qrUrl(bank, d){
+    const memo = String(d.memo || '').replace(/[^A-Za-z0-9 ]/g,'').slice(0,23);
+    const q = new URLSearchParams({ amount: String(Math.round(d.amount)), addInfo: memo, accountName: bank.holder || '' });
+    return `https://img.vietqr.io/image/${encodeURIComponent(bank.bin)}-${encodeURIComponent(bank.acc)}-compact2.png?${q}`;
+  }
+  function renderPay(d){
+    const items = Array.isArray(d.items) ? d.items : [];
+    const rows = [];
+    if (Number(d.hat) > 0) rows.push(`<div class="ln"><div class="n">Tiền giờ hát<small>${esc(d.room || '')}${d.mins ? ' · ' + d.mins + ' phút' : ''}</small></div><div class="q"></div><div class="m">${money(d.hat)}</div></div>`);
+    items.forEach(x => rows.push(`<div class="ln"><div class="n">${esc(x.name)}<small>${money(x.price)}</small></div><div class="q">× ${x.qty}</div><div class="m">${money(x.price * x.qty)}</div></div>`));
+    const MAX = 7;
+    const shown = rows.slice(0, MAX).join('') + (rows.length > MAX ? `<div class="more">… và ${rows.length - MAX} khoản khác</div>` : '');
+    $('#billTitle').textContent = d.room ? 'Hóa đơn ' + d.room : 'Hóa đơn';
+    $('#billSub').textContent = branchInfo().name || '';
+    $('#lines').innerHTML = shown || '<div class="ln"><div class="n">Chưa có khoản nào</div></div>';
+
+    const gross = Number(d.gross) || (Number(d.amount) + Number(d.discount || 0));
+    const disc = Number(d.discount) || 0;
+    $('#sum').innerHTML = (disc > 0
+      ? `<div><span>Tạm tính</span><span>${money(gross)}</span></div><div class="disc"><span>Giảm giá${d.promoNote ? ' (' + esc(d.promoNote) + ')' : ''}</span><span>−${money(disc)}</span></div>` : '')
+      + `<div class="tot"><span>Tổng cộng</span><span>${money(d.amount)}</span></div>`
+      + (disc <= 0 ? wheelHtml(d, 'pay') : '');
+
+    const banks = banksOf();
+    if (d.bankId){ const k = banks.findIndex(x => x.id === d.bankId); if (k >= 0 && d.bankId !== lastBankId){ bankIdx = k; } }
+    lastBankId = d.bankId || '';
+    let box = '';
+    if (d.method === 'cash' && Number(d.amount) > 0){
+      box = `<h2>Thanh toán tiền mặt</h2><p class="hint">Quý khách vui lòng thanh toán tại quầy</p><div class="cashamt">${money(d.amount)}</div>`;
+    } else if (!banks.length || Number(d.amount) <= 0){
+      box = `<h2>Thanh toán tại quầy</h2><p class="nobank">${Number(d.amount) <= 0 ? 'Không có khoản phải thu.' : 'Chưa cấu hình ngân hàng cho ' + esc(branchInfo().name || br) + '.'}</p>`;
+    } else {
+      const b = banks[Math.min(bankIdx, banks.length - 1)];
+      box = `<h2>Quét mã để thanh toán</h2><p class="hint">Mở app ngân hàng, chọn quét QR</p>
+        ${banks.length > 1 ? `<div class="tabs">${banks.map((x,i) => `<button type="button" data-b="${i}" aria-pressed="${x === b}">${esc(x.bankName || x.name || x.bin)}</button>`).join('')}</div>` : ''}
+        <div class="qr" id="qr"><img alt="Mã QR chuyển khoản ${money(d.amount)}" src="${esc(qrUrl(b, d))}"></div>
+        <div class="info"><div>${esc(b.bankName || b.name || '')} · ${esc(b.holder || '')}</div><div class="acc">${esc(b.acc)}</div>${d.memo ? `<div>Nội dung: <b>${esc(d.memo)}</b></div>` : ''}</div>`;
+    }
+    $('#qrbox').innerHTML = box;
+    $('#qrbox').querySelectorAll('[data-b]').forEach(b => b.onclick = () => { bankIdx = +b.dataset.b; renderPay(d); });
+    const img = $('#qrbox #qr img');
+    if (img) img.onerror = () => { $('#qr').innerHTML = '<div class="fail">Không tải được mã QR. Vui lòng chuyển khoản theo số tài khoản bên dưới.</div>'; };
+    show('pay');
+  }
+
+  function renderPaidScreen(d){
+    clearTimeout(idleTimer);
+    if (!d){ show('idle'); return; }
+    $('#paidAmt').textContent = money(d.amount) + (d.method ? ' · ' + (methodName[d.method] || '') : '');
+    $('#paidWheel').innerHTML = wheelHtml(d, 'paid');
+    show('paid');
+    const hasUnspun = (DEMO || (wheel && wheel.on)) && !spunRewards.has(orderKey(d));
+    idleTimer = setTimeout(() => { show('idle'); }, hasUnspun ? 15000 : 8000);
+  }
+
+  function render(){
+    clearTimeout(idleTimer);
+    const d = doc;
+    if (d && d.status === 'pay' && Number(d.amount) >= 0){ renderPay(d); return; }
+    if (d && d.status === 'paid'){ renderPaidScreen(d); return; }
+    show('idle');
+  }
+
+  async function load(){
+    if (DEMO || !br) return;
+    try {
+      const r = await fetch('/api/doc/display/' + encodeURIComponent(br)).then(r => r.json());
+      doc = r.exists ? r.data : null;
+    } catch(e){ return; }
+    if (firstLoad){ firstLoad = false; if (doc && doc.status === 'paid') doc = null; }
+    const s = JSON.stringify(doc);
+    if (s === sig) return;
+    sig = s; render();
+  }
+
+  /* ---- CHẤM CÔNG KHUÔN MẶT (ĐỒNG BỘ TRỰC TIẾP VỚI COLLECTION shifts CỦA TRANG QUẢN LÝ) ---- */
+  let faceModelsLoaded = false, attStream = null, attMode = 'scan', attRunning = false, attStaffList = [], attMatcher = null, attCooldown = false;
+  function loadFaceApiScript(){
+    return new Promise((resolve, reject) => {
+      if (window.faceapi) return resolve();
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js';
+      s.onload = resolve; s.onerror = () => reject(new Error('Không tải được thư viện AI'));
+      document.head.appendChild(s);
+    });
+  }
+  async function ensureFaceModels(){
+    if (faceModelsLoaded) return;
+    $('#attStatus').textContent = 'Đang tải mô hình AI...';
+    await loadFaceApiScript();
+    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+    faceModelsLoaded = true;
+  }
+
+  async function loadAttendanceStaff(){
+    const map = new Map();
+    // 1. Tải từ collection staff (nguồn chính của trang quản lý index_2.html)
+    try {
+      const colRes = await fetch('/api/col/staff').then(r => r.json());
+      const docs = (colRes && colRes.docs) || [];
+      docs.forEach(d => {
+        const s = { id: d.id, ...(d.data || {}) };
+        if (s.active === false) return;
+        const rawDesc = Array.isArray(s.faceDescriptors) ? s.faceDescriptors : (s.faceDescriptor ? [s.faceDescriptor] : []);
+        map.set(s.id, {
+          id: s.id,
+          name: s.name || s.id,
+          pos: s.pos || 'Nhân viên',
+          pin: s.pin || '',
+          br: s.br || '',
+          faceDescriptors: rawDesc,
+          hasFace: rawDesc.length > 0,
+          rawDoc: s
+        });
+      });
+    } catch(e){}
+
+    // 2. Bổ sung dữ liệu khuôn mặt từ /api/attendance/staff nếu có
+    try {
+      const r = await fetch('/api/attendance/staff?br=' + encodeURIComponent(br)).then(res => res.json());
+      if (r && r.ok && Array.isArray(r.staff)){
+        r.staff.forEach(s => {
+          const prev = map.get(s.id);
+          const desc = (Array.isArray(s.faceDescriptors) && s.faceDescriptors.length > 0)
+            ? s.faceDescriptors
+            : (prev ? prev.faceDescriptors : []);
+          map.set(s.id, {
+            id: s.id,
+            name: s.name || (prev && prev.name) || s.id,
+            pos: s.pos || (prev && prev.pos) || 'Nhân viên',
+            pin: s.pin || (prev && prev.pin) || '',
+            br: s.br || (prev && prev.br) || '',
+            faceDescriptors: desc,
+            hasFace: desc.length > 0,
+            rawDoc: (prev && prev.rawDoc) || s
+          });
+        });
+      }
+    } catch(e){}
+
+    attStaffList = Array.from(map.values());
+    $('#enrollStaffSelect').innerHTML = attStaffList.map(s =>
+      `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.pos)})${s.hasFace ? ' ✓ Đã có mẫu' : ' - Chưa đăng ký'}</option>`
+    ).join('') || '<option value="">Chưa có nhân viên</option>';
+
+    const labeled = attStaffList
+      .filter(s => s.hasFace && Array.isArray(s.faceDescriptors) && s.faceDescriptors.length > 0)
+      .map(s => new faceapi.LabeledFaceDescriptors(s.id, s.faceDescriptors.map(arr => new Float32Array(arr))));
+    attMatcher = labeled.length > 0 ? new faceapi.FaceMatcher(labeled, 0.50) : null;
+  }
+
+  // Ghi trực tiếp vào bảng shifts với kind: 'attendance' để trang quản lý index_2.html nhận diện ngay
+  async function syncShiftToAdminDb(staffObj, photoDataUrl){
+    const now = Date.now();
+    const res = await fetch('/api/col/shifts').then(r => r.json());
+    const allShifts = ((res && res.docs) || []).map(d => ({ id: d.id, ...(d.data || {}) }));
+
+    // Tìm ca chấm công khuôn mặt chưa tan ca (outAt === 0 hoặc falsy) của nhân viên này
+    const openShift = allShifts
+      .filter(s => s.kind === 'attendance' && s.sid === staffObj.id && !s.outAt)
+      .sort((a, b) => Number(b.inAt || 0) - Number(a.inAt || 0))[0];
+
+    const timeStr = new Date(now).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+    if (!openShift){
+      // VÀO CA (CHECK-IN)
+      const shiftId = 'att_' + now + '_' + staffObj.id;
+      const payload = {
+        id: shiftId,
+        kind: 'attendance',
+        sid: staffObj.id,
+        name: staffObj.name,
+        pos: staffObj.pos || 'Nhân viên',
+        br: br || staffObj.br || 'b1',
+        inAt: now,
+        outAt: 0,
+        photoIn: photoDataUrl || ''
+      };
+      await fetch('/api/doc/shifts/' + encodeURIComponent(shiftId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      return { ok: true, action: 'in', staffName: staffObj.name, timeStr };
+    } else {
+      // Chống quét đúp trong vòng 60 giây
+      if (now - Number(openShift.inAt || 0) < 60000){
+        return { ok: false, msg: `${staffObj.name} vừa vào ca lúc ${new Date(openShift.inAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}. Vui lòng đợi 1 phút để tan ca!` };
+      }
+      // TAN CA (CHECK-OUT)
+      const updated = {
+        ...openShift,
+        outAt: now,
+        photoOut: photoDataUrl || ''
+      };
+      await fetch('/api/doc/shifts/' + encodeURIComponent(openShift.id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      });
+      return { ok: true, action: 'out', staffName: staffObj.name, timeStr };
+    }
+  }
+
+  async function startAttCamera(){
+    const video = $('#attVideo'); if (attStream) return;
+    attStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
+    video.srcObject = attStream; await new Promise(r => video.onloadedmetadata = r); await video.play();
+  }
+  function stopAttCamera(){
+    attRunning = false;
+    if (attStream){ attStream.getTracks().forEach(t => t.stop()); attStream = null; }
+    if ($('#attVideo')) $('#attVideo').srcObject = null;
+  }
+  function captureSnapshot(video){
+    const c = document.createElement('canvas'); c.width = 240; c.height = 240;
+    c.getContext('2d').drawImage(video, 0, 0, 240, 240); return c.toDataURL('image/jpeg', 0.65);
+  }
+  async function scanLoop(){
+    const video = $('#attVideo'), canvas = $('#attOverlay'), wrap = $('#camWrap');
+    const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+    while (attRunning && attMode === 'scan'){
+      if (!video || video.readyState < 2 || attCooldown){ await new Promise(r => setTimeout(r, 250)); continue; }
+      if (!attMatcher){ $('#attStatus').textContent = 'Chưa có nhân viên đăng ký khuôn mặt.'; await new Promise(r => setTimeout(r, 800)); continue; }
+      const det = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
+      const ctx = canvas.getContext('2d'); canvas.width = video.videoWidth || 320; canvas.height = video.videoHeight || 320;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (det){
+        const best = attMatcher.findBestMatch(det.descriptor);
+        if (best && best.label !== 'unknown'){
+          const st = attStaffList.find(x => x.id === best.label) || { id: best.label, name: best.label, pos: 'Nhân viên' };
+          wrap.classList.add('ok');
+          $('#attStatus').textContent = `Đang ghi nhận công cho: ${st.name}...`;
+          attCooldown = true;
+          try {
+            const photo = captureSnapshot(video);
+            // 1. Ghi trực tiếp vào collection shifts của trang quản lý index_2.html
+            const res = await syncShiftToAdminDb(st, photo);
+            // 2. Gọi song song endpoint /api/attendance/checkin nếu backend có dùng
+            fetch('/api/attendance/checkin', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ staffId: st.id, descriptor: Array.from(det.descriptor), br, photo })
+            }).catch(() => {});
+
+            if (res.ok){
+              playWin();
+              $('#attStatus').innerHTML = `${res.action === 'in' ? '🟢 VÀO CA' : '🔴 TAN CA'} thành công: <b>${esc(res.staffName)}</b> lúc ${esc(res.timeStr)}`;
+              setTimeout(closeAttModal, 2400);
+              return;
+            } else {
+              $('#attStatus').textContent = res.msg || 'Không thể chấm công!';
+              setTimeout(() => { attCooldown = false; wrap.classList.remove('ok'); }, 2800);
+            }
+          } catch(e){
+            $('#attStatus').textContent = 'Lỗi kết nối máy chủ!';
+            setTimeout(() => { attCooldown = false; wrap.classList.remove('ok'); }, 2000);
+          }
+        } else { wrap.classList.remove('ok'); $('#attStatus').textContent = 'Không nhận ra khuôn mặt'; }
+      } else { wrap.classList.remove('ok'); $('#attStatus').textContent = 'Đưa khuôn mặt vào giữa khung tròn...'; }
+      await new Promise(r => setTimeout(r, 320));
+    }
+  }
+  function switchAttTab(mode){
+    attMode = mode;
+    $('#tabScanBtn').classList.toggle('active', mode === 'scan'); $('#tabEnrollBtn').classList.toggle('active', mode === 'enroll');
+    $('#attScanPane').hidden = (mode !== 'scan'); $('#attEnrollPane').hidden = (mode !== 'enroll'); $('#camWrap').classList.remove('ok');
+    if (mode === 'scan'){ attCooldown = false; $('#attStatus').textContent = 'Đưa khuôn mặt vào khung tròn...'; scanLoop(); }
+    else { $('#attStatus').textContent = 'Chọn tên nhân viên, nhập PIN và nhìn thẳng camera'; }
+  }
+  async function openAttModal(){
+    clearTimeout(idleTimer); ensureAudio(); $('#attModal').classList.add('on'); attCooldown = false; $('#camWrap').classList.remove('ok');
+    try { await ensureFaceModels(); await loadAttendanceStaff(); $('#attStatus').textContent = 'Đang mở camera...'; await startAttCamera(); attRunning = true; switchAttTab('scan'); }
+    catch(err){ $('#attStatus').textContent = 'Lỗi: ' + (err.message || 'Không mở được camera'); }
+  }
+  function closeAttModal(){ stopAttCamera(); $('#attModal').classList.remove('on'); render(); }
+  $('#openAttBtn').onclick = (e) => { e.stopPropagation(); openAttModal(); };
+  $('#closeAttBtn').onclick = closeAttModal;
+  $('#tabScanBtn').onclick = () => switchAttTab('scan');
+  $('#tabEnrollBtn').onclick = () => switchAttTab('enroll');
+  $('#doEnrollBtn').onclick = async () => {
+    const staffId = $('#enrollStaffSelect').value, pin = $('#enrollPinInput').value.trim();
+    if (!staffId || !pin) return alert('Vui lòng chọn nhân viên và nhập PIN!');
+    const st = attStaffList.find(x => x.id === staffId);
+    const validPins = new Set(getValidPins());
+    if (st && st.pin) validPins.add(String(st.pin));
+    if (!validPins.has(pin)){
+      $('#attStatus').textContent = 'Sai mã PIN xác thực!';
+      return;
+    }
+
+    const btn = $('#doEnrollBtn'); btn.disabled = true; $('#attStatus').textContent = 'Đang quét khuôn mặt...';
+    try {
+      const det = await faceapi.detectSingleFace($('#attVideo'), new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })).withFaceLandmarks().withFaceDescriptor();
+      if (!det){ $('#attStatus').textContent = 'Không tìm thấy khuôn mặt rõ nét!'; btn.disabled = false; return; }
+      const descArr = [Array.from(det.descriptor)];
+
+      // Lưu đồng thời vào collection staff (để đồng bộ với index_2.html) và API /api/attendance/enroll
+      if (st && st.rawDoc){
+        const updatedStaff = { ...st.rawDoc, id: st.id, faceDescriptors: descArr };
+        await fetch('/api/doc/staff/' + encodeURIComponent(st.id), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedStaff)
+        });
+      }
+      await fetch('/api/attendance/enroll', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ staffId, pin, descriptors: descArr })
+      }).catch(() => {});
+
+      playWin();
+      $('#enrollPinInput').value = '';
+      await loadAttendanceStaff();
+      $('#attStatus').textContent = `Đã lưu khuôn mặt cho ${st ? st.name : staffId}!`;
+      setTimeout(() => switchAttTab('scan'), 1200);
+    } catch(e){ $('#attStatus').textContent = 'Lỗi kết nối!'; }
+    btn.disabled = false;
+  };
+
+  (async function init(){
+    await loadSite();
+    await loadWheel(); setInterval(loadWheel, 60000);
+    await load();
+    setInterval(load, 3000);
+    if (window.io && !window.__noSocket){
+      try {
+        io().on('db_change', m => {
+          if (m && m.col === 'display' && m.id === br) load();
+          if (m && m.col === 'site') { loadSite(); loadWheel(); }
+          if (m && m.col === 'staff') { loadAttendanceStaff(); }
+        });
+      } catch(e){}
+    }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "MB-PHUNGKHOANG": {
+    "branchId": "MB-PHUNGKHOANG",
+    "branchName": "Muzic Box Phùng Khoang",
+    "roomCount": 16,
+    "lanIp": "192.168.1.182",
+    "publicIp": "127.0.0.1",
+    "modbusHost": "192.168.1.254",
+    "modbusPort": 502,
+    "scanTaskId": "aaafc147-1f20-4d86-9fd4-94bb264a75b6",
+    "syncTaskId": "3740b9ec-5871-4cf5-a61c-358d1d28cd5d",
+    "rooms": [],
+    "online": false,
+    "lastSeen": "2026-11-27 14:34:06",
+    "lastSeenTs": 1795764816956
+  }
+}

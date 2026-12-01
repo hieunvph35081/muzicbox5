@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Màn hình khách</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#2a1535; --bg2:#3d1f4d; --paper:#fbf7f0; --ink:#2b2230; --muted:#7a6f82; --line:#e3dacb;
+  --rose:#d4366b; --rose-d:#b42a58; --ok:#2f8f5b; --warn:#b7791f; --gold:#f5b942;
+  --font:'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--font);color:var(--ink);background:var(--bg);
+  background-image:radial-gradient(1100px 600px at 50% -10%,var(--bg2),transparent 70%);
+  line-height:1.45;overflow:hidden;cursor:none;
+  user-select:none;-webkit-tap-highlight-color:transparent;
+}
+body.demo, body.touch-mode{cursor:auto}
+.screen{position:fixed;inset:0;display:none;padding:3vmin;align-items:center;justify-content:center}
+.screen.on{display:flex}
+
+/* ---- chờ ---- */
+#idle{flex-direction:column;text-align:center;color:#f3e9f7;gap:1.2vmin}
+#idle img{width:16vmin;height:16vmin;object-fit:cover;border-radius:50%;border:3px solid rgba(255,255,255,.25);margin-bottom:2vmin}
+#idle h1{margin:0;font-size:6.4vmin;font-weight:800;letter-spacing:.3px}
+#idle p{margin:0;font-size:3vmin;opacity:.75}
+#idle .hi{margin-top:4vmin;font-size:2.6vmin;opacity:.55}
+
+/* ---- thanh toán ---- */
+#pay{gap:3vmin;align-items:stretch}
+.bill{
+  flex:1 1 0;min-width:0;max-width:46vw;background:var(--paper);border-radius:8px;padding:3vmin;
+  display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.4);
+}
+.bill h2{margin:0;font-size:2.6vmin;font-weight:700}
+.bill .sub{font-size:2vmin;color:var(--muted);margin-top:.4vmin}
+.lines{flex:1;overflow:hidden;margin:2vmin 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:1.2vmin 0}
+.ln{display:flex;gap:1.4vmin;padding:.7vmin 0;font-size:2.4vmin}
+.ln .n{flex:1;min-width:0}
+.ln .n small{display:block;font-size:1.8vmin;color:var(--muted)}
+.ln .q{color:var(--muted);white-space:nowrap}
+.ln .m{font-weight:600;white-space:nowrap}
+.more{font-size:2vmin;color:var(--muted);text-align:center;padding-top:.8vmin}
+.sum div{display:flex;justify-content:space-between;font-size:2.4vmin;padding:.4vmin 0}
+.sum .disc{color:var(--warn)}
+.sum .tot{font-size:3.6vmin;font-weight:800;border-top:2px solid var(--ink);margin-top:1vmin;padding-top:1.2vmin}
+.sum .tot span:last-child{color:var(--rose-d)}
+
+.qrbox{
+  flex:1 1 0;min-width:0;max-width:46vw;background:#fff;border-radius:8px;padding:3vmin;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.4)
+}
+.qrbox h2{margin:0;font-size:3.2vmin}
+.qrbox .hint{margin:.6vmin 0 1.6vmin;font-size:2.1vmin;color:var(--muted)}
+.tabs{display:flex;gap:1vmin;flex-wrap:wrap;justify-content:center;margin-bottom:1.4vmin}
+.tabs button{font:inherit;font-size:2vmin;border:1px solid var(--line);background:#fff;border-radius:99px;padding:.8vmin 2vmin;color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qr{width:min(46vh,100%);aspect-ratio:1/1;display:grid;place-items:center}
+.qr img{width:100%;height:100%;object-fit:contain;display:block}
+.qr .fail{font-size:2.2vmin;color:var(--muted);padding:2vmin}
+.info{margin-top:1.8vmin;font-size:2.3vmin;line-height:1.5}
+.info b{font-weight:700}
+.info .acc{font-size:3vmin;font-weight:800;letter-spacing:.5px}
+.nobank{font-size:2.6vmin;color:var(--muted)}
+.cashamt{font-size:7vmin;font-weight:800;color:var(--rose-d);margin-top:1vmin}
+
+/* ---- đã thanh toán ---- */
+#paid{flex-direction:column;text-align:center;color:#fff;gap:1.2vmin}
+#paid .tick{width:18vmin;height:18vmin;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-bottom:2vmin}
+#paid .tick svg{width:55%;height:55%}
+#paid h1{margin:0;font-size:6vmin;font-weight:800}
+#paid p{margin:0;font-size:3vmin;opacity:.8}
+#paid .amt{font-size:4.4vmin;font-weight:700;margin-top:1vmin}
+
+/* ---- Banner mời khách chạm quay trực tiếp trên màn hình ---- */
+.wheel-banner{
+  margin-top:1.8vmin;display:flex;align-items:center;justify-content:space-between;gap:2vmin;
+  background:linear-gradient(135deg,#2e1065,#4c1d95);border:2px solid var(--gold);
+  border-radius:14px;padding:1.8vmin 2.4vmin;text-align:left;color:#fff;cursor:pointer;
+  box-shadow:0 8px 24px rgba(46,16,101,.35);transition:transform .12s;
+  max-width:680px;width:100%;
+}
+.wheel-banner:active{transform:scale(.97)}
+.wheel-banner-text b{display:block;font-size:2.5vmin;font-weight:800;color:var(--gold)}
+.wheel-banner-text span{display:block;font-size:1.85vmin;opacity:.9;margin-top:.3vmin}
+.wheel-banner-cta{
+  flex:none;background:linear-gradient(180deg,#f5b942,#d97706);color:#2b1438;
+  font-weight:800;font-size:2.1vmin;padding:1.2vmin 2.2vmin;border-radius:99px;
+  box-shadow:0 4px 12px rgba(245,185,66,.4);white-space:nowrap;
+  animation:pulseBtn 1.8s infinite;
+}
+@keyframes pulseBtn{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+
+.won-badge{
+  margin-top:1.8vmin;background:rgba(245,185,66,.15);border:1.5px solid var(--gold);
+  color:var(--gold);padding:1.4vmin 2.8vmin;border-radius:12px;font-size:2.3vmin;font-weight:700;
+}
+
+/* ---- MÀN HÌNH VÒNG QUAY CẢM ỨNG TRỰC TIẾP ---- */
+#wheelScreen{
+  flex-direction:column;text-align:center;color:#fff;
+  background:radial-gradient(circle at 50% 25%, #4c1d95 0%, #2a1535 75%);
+  z-index:30;
+}
+.wheel-top-bar{
+  position:absolute;top:2.4vmin;right:2.4vmin;display:flex;gap:1.2vmin;z-index:40;
+}
+.wheel-close-btn{
+  background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;
+  font:inherit;font-size:2vmin;padding:.9vmin 2vmin;border-radius:99px;cursor:pointer;
+}
+.wheel-head h1{margin:0;font-size:4.6vmin;font-weight:800;color:var(--gold);text-shadow:0 2px 12px rgba(245,185,66,.4)}
+.wheel-head p{margin:.5vmin 0 1.4vmin;font-size:2.2vmin;opacity:.9}
+
+/* Thanh hiển thị SĐT đã xác thực trên màn vòng quay */
+.phone-tag{
+  display:inline-flex;align-items:center;gap:1vmin;
+  background:rgba(255,255,255,.12);border:1px solid rgba(245,185,66,.5);
+  padding:.7vmin 2vmin;border-radius:99px;font-size:2vmin;color:#fde047;margin-bottom:1vmin;
+}
+.phone-tag button{
+  background:none;border:none;color:#fff;text-decoration:underline;font:inherit;font-size:1.8vmin;cursor:pointer;opacity:.85;
+}
+
+.wheel-stage{
+  position:relative;width:min(50vh, 70vw);height:min(50vh, 70vw);
+  display:flex;align-items:center;justify-content:center;margin:1vmin 0 2.2vmin;
+}
+.wheel-pointer{
+  position:absolute;top:-2.2vmin;left:50%;transform:translateX(-50%);
+  width:0;height:0;border-left:2.4vmin solid transparent;border-right:2.4vmin solid transparent;
+  border-top:4.6vmin solid var(--rose);filter:drop-shadow(0 4px 6px rgba(0,0,0,.6));z-index:20;
+}
+.wheel-pointer::after{
+  content:'';position:absolute;top:-5vmin;left:-1.1vmin;width:2.2vmin;height:2.2vmin;
+  background:#fff;border-radius:50%;
+}
+.wheel-ring{
+  width:100%;height:100%;border-radius:50%;padding:1.4vmin;
+  background:linear-gradient(145deg,#fde047,#b45309);
+  box-shadow:0 0 45px rgba(245,185,66,.4), inset 0 0 15px rgba(0,0,0,.5);
+}
+#wheelCanvas{
+  width:100%;height:100%;border-radius:50%;display:block;
+  transition:transform 5s cubic-bezier(0.15, 0.85, 0.15, 1);
+}
+.wheel-hub{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:18%;height:18%;border-radius:50%;
+  background:radial-gradient(circle,#fff,#f3e9f7);border:4px solid #b45309;
+  box-shadow:0 4px 15px rgba(0,0,0,.5);display:grid;place-items:center;
+  font-weight:800;font-size:2.2vmin;color:var(--rose-d);z-index:15;cursor:pointer;
+}
+.spin-btn{
+  background:linear-gradient(180deg,var(--rose) 0%,var(--rose-d) 100%);
+  color:#fff;border:3px solid var(--gold);padding:1.8vmin 5.5vmin;
+  font:inherit;font-size:2.8vmin;font-weight:800;border-radius:99px;cursor:pointer;
+  box-shadow:0 10px 30px rgba(212,54,107,.55);letter-spacing:.5px;
+  transition:transform .12s;
+}
+.spin-btn:active{transform:scale(.95)}
+.spin-btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+
+/* ---- POPUP BÀN PHÍM NHẬP SỐ ĐIỆN THOẠI CẢM ỨNG ---- */
+.phone-modal{
+  position:fixed;inset:0;background:rgba(20,10,28,.88);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;z-index:45;padding:3vmin;
+}
+.phone-modal.on{display:flex;animation:fade .25s ease}
+.phone-box{
+  background:linear-gradient(160deg,#3d1f4d,#2a1535);border:2px solid var(--gold);
+  border-radius:20px;padding:3vmin;max-width:440px;width:100%;text-align:center;color:#fff;
+  box-shadow:0 25px 60px rgba(0,0,0,.75);
+}
+.phone-box h2{margin:0;font-size:3.2vmin;font-weight:800;color:var(--gold)}
+.phone-box p{margin:.6vmin 0 1.8vmin;font-size:2vmin;opacity:.85}
+.phone-display{
+  background:#fff;color:var(--ink);border-radius:12px;padding:1.4vmin 2vmin;
+  font-size:3.8vmin;font-weight:800;letter-spacing:2px;min-height:6.8vmin;
+  display:flex;align-items:center;justify-content:center;margin-bottom:1vmin;
+  border:3px solid transparent;
+}
+.phone-display.placeholder{color:#a89fb0;font-weight:600;font-size:2.4vmin;letter-spacing:0}
+.phone-err{
+  min-height:2.8vmin;font-size:1.9vmin;color:#fda4af;font-weight:600;margin-bottom:1vmin;
+}
+.keypad{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:1.2vmin;margin-bottom:1.8vmin;
+}
+.keypad button{
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
+  color:#fff;font:inherit;font-size:3.2vmin;font-weight:700;padding:1.6vmin 0;
+  border-radius:12px;cursor:pointer;transition:background .1s, transform .08s;
+}
+.keypad button:active{background:rgba(255,255,255,.28);transform:scale(.95)}
+.keypad button.fn{font-size:2.2vmin;background:rgba(255,255,255,.06);color:#e2d9ea}
+.phone-actions{display:flex;gap:1.2vmin}
+.phone-actions button{
+  flex:1;padding:1.6vmin;border-radius:12px;font:inherit;font-size:2.3vmin;font-weight:800;cursor:pointer;border:none;
+}
+.phone-cancel{background:rgba(255,255,255,.15);color:#fff}
+.phone-submit{background:linear-gradient(180deg,#f5b942,#d97706);color:#2b1438}
+.phone-submit:disabled{opacity:.5;cursor:not-allowed}
+
+/* Popup thông báo trúng thưởng đè lên vòng quay */
+.prize-popup{
+  position:fixed;inset:0;background:rgba(22,10,30,.86);backdrop-filter:blur(6px);
+  display:none;align-items:center;justify-content:center;z-index:50;padding:4vmin;
+}
+.prize-popup.on{display:flex;animation:fade .3s ease}
+.prize-card{
+  background:linear-gradient(160deg,#3d1f4d,#2a1535);border:2px solid var(--gold);
+  border-radius:20px;padding:4vmin;max-width:520px;width:100%;text-align:center;color:#fff;
+  box-shadow:0 25px 60px rgba(0,0,0,.7);
+}
+.prize-card .ico{font-size:8vmin;margin-bottom:1vmin}
+.prize-card .lbl{font-size:2.6vmin;opacity:.85}
+.prize-card .win{font-size:4.4vmin;font-weight:800;color:var(--gold);margin:1.2vmin 0;line-height:1.2}
+.prize-card .sub{font-size:2.1vmin;opacity:.8;margin-bottom:2.5vmin}
+.prize-card .okbtn{
+  background:var(--ok);color:#fff;border:none;padding:1.6vmin 4vmin;border-radius:12px;
+  font:inherit;font-size:2.4vmin;font-weight:700;cursor:pointer;
+}
+
+@media (orientation:portrait),(max-width:760px){
+  body{overflow:auto}
+  .screen{position:static;min-height:100vh;padding:4vw}
+  #wheelScreen{position:fixed;inset:0}
+  #pay{flex-direction:column;align-items:stretch}
+  .bill,.qrbox{max-width:none}
+  .qr{width:min(80vw,380px)}
+  .ln,.sum div{font-size:max(15px,3.6vw)}.sum .tot{font-size:max(20px,5.4vw)}
+  .bill h2{font-size:max(16px,4vw)}.qrbox h2{font-size:max(18px,5vw)}.qrbox .hint,.info,.ln .n small,.bill .sub{font-size:max(13px,3.3vw)}
+  .info .acc{font-size:max(18px,5vw)}
+  #idle h1,#paid h1{font-size:9vw}#idle p,#paid p{font-size:4.4vw}#paid .amt{font-size:6.4vw}
+  .wheel-banner-text b{font-size:max(15px,4.2vw)}.wheel-banner-text span{font-size:max(12px,3.2vw)}.wheel-banner-cta{font-size:max(13px,3.6vw);padding:2.5vw 4vw}
+  .keypad button{font-size:22px;padding:14px 0}
+}
+@media (prefers-reduced-motion:no-preference){
+  .screen.on{animation:fade .35s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+}
+</style>
+</head>
+<body>
+
+<section class="screen" id="idle">
+  <img id="logo" alt="" hidden>
+  <h1 id="brand">Karaoke</h1>
+  <p id="tag"></p>
+  <p class="hi">Chúc quý khách hát vui vẻ</p>
+  <div id="idleWheel"></div>
+</section>
+
+<section class="screen" id="pay" aria-live="polite">
+  <div class="bill">
+    <h2 id="billTitle">Hóa đơn</h2>
+    <div class="sub" id="billSub"></div>
+    <div class="lines" id="lines"></div>
+    <div class="sum" id="sum"></div>
+  </div>
+  <div class="qrbox" id="qrbox"></div>
+</section>
+
+<section class="screen" id="paid" aria-live="polite">
+  <div class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+  <h1>Đã thanh toán</h1>
+  <p id="paidSub">Cảm ơn quý khách, hẹn gặp lại!</p>
+  <div class="amt" id="paidAmt"></div>
+  <div id="paidWheel"></div>
+</section>
+
+<!-- POPUP NHẬP SỐ ĐIỆN THOẠI BẮT BUỘC TRƯỚC KHI QUAY -->
+<div class="phone-modal" id="phoneModal">
+  <div class="phone-box">
+    <h2>📱 Nhập số điện thoại</h2>
+    <p>Mỗi số điện thoại chỉ được tham gia quay <b>1 lần duy nhất</b></p>
+    <div class="phone-display placeholder" id="phoneDisplay">Nhập SĐT 10 số (09xx...)</div>
+    <div class="phone-err" id="phoneErr"></div>
+    <div class="keypad" id="phoneKeypad">
+      <button type="button" data-k="1">1</button>
+      <button type="button" data-k="2">2</button>
+      <button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button>
+      <button type="button" data-k="5">5</button>
+      <button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button>
+      <button type="button" data-k="8">8</button>
+      <button type="button" data-k="9">9</button>
+      <button type="button" class="fn" data-k="clear">Xóa hết</button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" class="fn" data-k="back">⌫</button>
+    </div>
+    <div class="phone-actions">
+      <button type="button" class="phone-cancel" id="phoneCancelBtn">Hủy</button>
+      <button type="button" class="phone-submit" id="phoneSubmitBtn">Tiếp tục quay ➔</button>
+    </div>
+  </div>
+</div>
+
+<!-- MÀN HÌNH VÒNG QUAY MAY MẮN TRỰC TIẾP TRÊN MÀN KHÁCH -->
+<section class="screen" id="wheelScreen" aria-live="polite">
+  <div class="wheel-top-bar">
+    <button type="button" class="wheel-close-btn" id="closeWheelBtn">✕ Quay lại</button>
+  </div>
+  <div class="wheel-head">
+    <h1 id="wheelHeading">🎡 VÒNG QUAY MAY MẮN</h1>
+    <div class="phone-tag">
+      <span>📱 SĐT: <b id="activePhoneLabel"></b></span>
+      <button type="button" id="changePhoneBtn">Đổi SĐT</button>
+    </div>
+    <p id="wheelSubHeading">Chạm trực tiếp vào nút <b>QUAY NGAY</b> trên màn hình để nhận ưu đãi!</p>
+  </div>
+  <div class="wheel-stage">
+    <div class="wheel-pointer"></div>
+    <div class="wheel-ring">
+      <canvas id="wheelCanvas" width="520" height="520"></canvas>
+    </div>
+    <div class="wheel-hub" id="wheelHub">QUAY</div>
+  </div>
+  <button type="button" class="spin-btn" id="spinBtn">👆 CHẠM ĐỂ QUAY</button>
+</section>
+
+<!-- POPUP KẾT QUẢ TRÚNG THƯỞNG -->
+<div class="prize-popup" id="prizePopup">
+  <div class="prize-card">
+    <div class="ico">🎉</div>
+    <div class="lbl">Chúc mừng quý khách trúng thưởng</div>
+    <div class="win" id="wonPrizeLabel">Giảm 50.000đ</div>
+    <div class="sub" id="wonPrizeNote">Ưu đãi đã được ghi nhận! Màn hình sẽ tự chuyển sau <b id="prizeCountdown">6</b>s...</div>
+    <button type="button" class="okbtn" id="prizeDoneBtn">Hoàn tất</button>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js" onerror="window.__noSocket=1"></script>
+<script>
+(function(){
+  const $ = s => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const DEMO = params.get('demo') === '1';
+  let br = params.get('br') || '';
+  const money = n => Number(n||0).toLocaleString('vi-VN') + 'đ';
+  const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const methodName = { cash:'Tiền mặt', bank:'Chuyển khoản', card:'Thẻ' };
+  let site = null, doc = null, bankIdx = 0, sig = '', idleTimer = null, lastBankId = '', firstLoad = true;
+  
+  // Lưu lịch sử hóa đơn đã quay và danh sách SĐT đã quay (lưu thêm localStorage để chống F5 quay lại)
+  let spunRewards = new Map();
+  let usedPhones = new Set();
+  try {
+    const savedPhones = JSON.parse(localStorage.getItem('kara_wheel_phones') || '[]');
+    if (Array.isArray(savedPhones)) savedPhones.forEach(p => usedPhones.add(p));
+  } catch(e){}
+  function saveUsedPhone(p){
+    usedPhones.add(p);
+    try { localStorage.setItem('kara_wheel_phones', JSON.stringify([...usedPhones])); } catch(e){}
+  }
+
+  document.body.classList.add('touch-mode');
+  if (DEMO) document.body.classList.add('demo');
+
+  function show(id){
+    ['idle','pay','paid','wheelScreen'].forEach(k => $('#' + k).classList.toggle('on', k === id));
+  }
+
+  /* ---- ÂM THANH VÒNG QUAY (Web Audio API) ---- */
+  let audioCtx = null;
+  function ensureAudio(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function playTick(){
+    try{
+      ensureAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(680, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(160, audioCtx.currentTime + 0.04);
+      gain.gain.setValueAtTime(0.14, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.04);
+    }catch(e){}
+  }
+  function playWin(){
+    try{
+      ensureAudio();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + i * 0.11);
+        gain.gain.setValueAtTime(0.2, audioCtx.currentTime + i * 0.11);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.11 + 0.4);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + i * 0.11);
+        osc.stop(audioCtx.currentTime + i * 0.11 + 0.4);
+      });
+    }catch(e){}
+  }
+
+  /* ---- CẤU HÌNH & LOGIC NHẬP SĐT + VÒNG QUAY ---- */
+  let wheel = null;
+  let currentRot = 0;
+  let isSpinning = false;
+  let prizeTimer = null;
+  let returnScreenAfterWheel = 'pay';
+  let currentPhoneInput = '';
+  let verifiedPhone = '';
+
+  const DEFAULT_PRIZES = [
+    { label: 'Giảm 20.000đ', weight: 30, color: '#d4366b', discount: 20000 },
+    { label: 'Giảm 50.000đ', weight: 15, color: '#7c3aed', discount: 50000 },
+    { label: 'Tặng 1 Đĩa Trái Cây', weight: 20, color: '#2f8f5b', discount: 0 },
+    { label: 'Giảm 10% Hóa Đơn', weight: 20, color: '#d97706', discount: 0 },
+    { label: 'Tặng 2 Nước Ngọt', weight: 10, color: '#2563eb', discount: 0 },
+    { label: 'Voucher Lần Sau 50K', weight: 5, color: '#db2777', discount: 0 }
+  ];
+
+  // Chỉ lấy danh sách giải thưởng từ cấu hình server (/api/wheel/config) khi có;
+  // tránh tự ý gán giảm giá bừa nếu chưa có SĐT hợp lệ
+  function getPrizes(){
+    if (wheel && Array.isArray(wheel.prizes) && wheel.prizes.length >= 2){
+      const palette = ['#d4366b','#7c3aed','#2f8f5b','#d97706','#2563eb','#db2777','#0891b2','#ea580c'];
+      return wheel.prizes.map((p, idx) => ({
+        label: p.label || p.name || ('Quà ' + (idx + 1)),
+        weight: Number(p.weight || p.rate || 10),
+        color: p.color || palette[idx % palette.length],
+        discount: Number(p.discount || p.value || 0),
+        raw: p
+      }));
+    }
+    return DEFAULT_PRIZES;
+  }
+
+  function drawWheel(){
+    const canvas = $('#wheelCanvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const items = getPrizes();
+    const n = items.length;
+    const arc = (2 * Math.PI) / n;
+    const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 6;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < n; i++){
+      const ang = i * arc - Math.PI / 2;
+      ctx.beginPath();
+      ctx.fillStyle = items[i].color;
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, ang, ang + arc);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang + arc / 2);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#fff';
+      ctx.font = "700 20px 'Be Vietnam Pro', sans-serif";
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 4;
+      ctx.fillText(items[i].label, r - 26, 7);
+      ctx.restore();
+    }
+  }
+
+  function pickWeighted(items){
+    const total = items.reduce((s, x) => s + Math.max(0, Number(x.weight || 0)), 0);
+    if (total <= 0) return 0;
+    let rnd = Math.random() * total;
+    for (let i = 0; i < items.length; i++){
+      if (rnd < items[i].weight) return i;
+      rnd -= items[i].weight;
+    }
+    return 0;
+  }
+
+  function orderKey(d){
+    if (!d) return 'demo';
+    return (d.room || '') + '_' + (d.memo || '');
+  }
+
+  /* ---- BƯỚC 1: MỞ FORM NHẬP SỐ ĐIỆN THOẠI BẮT BUỘC ---- */
+  function updatePhoneUI(){
+    const disp = $('#phoneDisplay');
+    if (!currentPhoneInput){
+      disp.textContent = 'Nhập SĐT 10 số (09xx...)';
+      disp.classList.add('placeholder');
+    } else {
+      disp.textContent = currentPhoneInput;
+      disp.classList.remove('placeholder');
+    }
+    $('#phoneErr').textContent = '';
+  }
+
+  function openPhoneGate(fromScreen){
+    returnScreenAfterWheel = fromScreen || 'pay';
+    clearTimeout(idleTimer);
+    ensureAudio();
+    currentPhoneInput = '';
+    verifiedPhone = '';
+    updatePhoneUI();
+    $('#phoneSubmitBtn').disabled = false;
+    $('#phoneSubmitBtn').textContent = 'Tiếp tục quay ➔';
+    $('#phoneModal').classList.add('on');
+  }
+
+  function closePhoneGate(){
+    $('#phoneModal').classList.remove('on');
+    if (returnScreenAfterWheel === 'paid') renderPaidScreen(doc);
+    else if (doc && doc.status === 'pay') renderPay(doc);
+    else show('idle');
+  }
+
+  $('#phoneKeypad').addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-k]');
+    if (!btn) return;
+    const k = btn.getAttribute('data-k');
+    if (k === 'clear') currentPhoneInput = '';
+    else if (k === 'back') currentPhoneInput = currentPhoneInput.slice(0, -1);
+    else if (currentPhoneInput.length < 11) currentPhoneInput += k;
+    updatePhoneUI();
+  });
+
+  $('#phoneCancelBtn').onclick = closePhoneGate;
+  $('#changePhoneBtn').onclick = () => {
+    if (!isSpinning) openPhoneGate(returnScreenAfterWheel);
+  };
+
+  async function verifyAndEnterWheel(){
+    const phone = currentPhoneInput.trim();
+    if (!/^0\d{9}$/.test(phone)){
+      $('#phoneErr').textContent = 'Vui lòng nhập đúng số điện thoại Việt Nam (10 số, bắt đầu bằng 0)';
+      return;
+    }
+
+    // Kiểm tra trùng SĐT trên trình duyệt
+    if (usedPhones.has(phone)){
+      $('#phoneErr').textContent = 'Số điện thoại này đã tham gia quay rồi!';
+      return;
+    }
+
+    // Kiểm tra trùng SĐT với server (nếu backend có API check)
+    $('#phoneSubmitBtn').disabled = true;
+    $('#phoneSubmitBtn').textContent = 'Đang kiểm tra...';
+    if (!DEMO){
+      try {
+        const res = await fetch('/api/wheel/check?br=' + encodeURIComponent(br) + '&phone=' + encodeURIComponent(phone)).then(r => r.json());
+        if (res && (res.used || res.ok === false)){
+          $('#phoneErr').textContent = res.message || 'Số điện thoại này đã hết lượt quay!';
+          $('#phoneSubmitBtn').disabled = false;
+          $('#phoneSubmitBtn').textContent = 'Tiếp tục quay ➔';
+          return;
+        }
+      } catch(e){}
+    }
+
+    verifiedPhone = phone;
+    $('#phoneModal').classList.remove('on');
+    openDirectWheel(returnScreenAfterWheel);
+  }
+
+  $('#phoneSubmitBtn').onclick = verifyAndEnterWheel;
+
+  /* ---- BƯỚC 2: MỞ VÒNG QUAY SAU KHI ĐÃ CÓ SĐT HỢP LỆ ---- */
+  function openDirectWheel(fromScreen){
+    if (!verifiedPhone){
+      openPhoneGate(fromScreen);
+      return;
+    }
+    returnScreenAfterWheel = fromScreen || 'pay';
+    clearTimeout(idleTimer);
+    ensureAudio();
+    $('#activePhoneLabel').textContent = verifiedPhone;
+    $('#wheelHeading').textContent = '🎡 ' + ((wheel && wheel.title) || 'VÒNG QUAY MAY MẮN');
+    $('#wheelSubHeading').innerHTML = fromScreen === 'paid'
+      ? 'Cảm ơn quý khách đã thanh toán! Chạm <b>QUAY NGAY</b> để nhận quà tri ân tại quầy!'
+      : 'Chạm <b>QUAY NGAY</b> trước khi thanh toán — giảm giá tự động trừ vào hóa đơn!';
+    $('#closeWheelBtn').textContent = fromScreen === 'paid' ? '✕ Bỏ qua' : '✕ Quay lại hóa đơn';
+    $('#spinBtn').disabled = false;
+    drawWheel();
+    show('wheelScreen');
+  }
+
+  async function notifyWheelWinToServer(prize, phase){
+    if (DEMO || !doc) return;
+    try{
+      await fetch('/api/wheel/spin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          br,
+          phone: verifiedPhone, // Gửi kèm SĐT khách đã nhập lên server để lưu lịch sử & trừ bill
+          room: doc.room || '',
+          no: doc.memo || '',
+          phase: phase,
+          prize: prize.raw || { label: prize.label, discount: prize.discount }
+        })
+      });
+    }catch(e){}
+  }
+
+  function spinDirectWheel(){
+    // Chặn tuyệt đối nếu chưa có SĐT hợp lệ
+    if (!verifiedPhone){
+      openPhoneGate(returnScreenAfterWheel);
+      return;
+    }
+    if (isSpinning) return;
+    isSpinning = true;
+    $('#spinBtn').disabled = true;
+
+    const items = getPrizes();
+    const winIdx = pickWeighted(items);
+    const n = items.length;
+    const sliceDeg = 360 / n;
+
+    const targetCenter = winIdx * sliceDeg + sliceDeg / 2;
+    const jitter = (Math.random() - 0.5) * (sliceDeg * 0.55);
+    const desiredMod = (360 - targetCenter + jitter + 360) % 360;
+    const currentMod = currentRot % 360;
+    const delta = 360 * 6 + ((desiredMod - currentMod + 360) % 360);
+
+    currentRot += delta;
+    $('#wheelCanvas').style.transform = `rotate(${currentRot}deg)`;
+
+    let ticks = 0, maxTicks = 32;
+    (function tickLoop(){
+      if (ticks >= maxTicks) return;
+      playTick();
+      ticks++;
+      const p = ticks / maxTicks;
+      setTimeout(tickLoop, 40 + Math.pow(p, 2.5) * 320);
+    })();
+
+    setTimeout(() => {
+      isSpinning = false;
+      const won = items[winIdx];
+      const phase = returnScreenAfterWheel === 'paid' ? 'after_pay' : 'before_pay';
+      
+      // Khóa SĐT này & khóa hóa đơn này để không thể quay lần 2
+      saveUsedPhone(verifiedPhone);
+      if (doc) spunRewards.set(orderKey(doc), `${won.label} (SĐT: ${verifiedPhone})`);
+      
+      playWin();
+      notifyWheelWinToServer(won, phase);
+
+      // Ở chế độ Demo, chỉ trừ tiền giảm giá SAU KHI đã nhập SĐT và quay trúng
+      if (DEMO && doc && doc.status === 'pay'){
+        const addDisc = won.discount || 20000;
+        doc = {
+          ...doc,
+          discount: (Number(doc.discount) || 0) + addDisc,
+          promoNote: `${won.label} - ${verifiedPhone}`,
+          amount: Math.max(0, Number(doc.amount) - addDisc)
+        };
+      }
+
+      showPrizeResult(won);
+    }, 5100);
+  }
+
+  function showPrizeResult(won){
+    $('#wonPrizeLabel').textContent = won.label;
+    $('#wonPrizeNote').innerHTML = returnScreenAfterWheel === 'paid'
+      ? `SĐT <b>${esc(verifiedPhone)}</b> vui lòng nhận quà tại quầy! Tự đóng sau <b id="prizeCountdown">6</b>s...`
+      : `Ưu đãi cho SĐT <b>${esc(verifiedPhone)}</b> đã ghi nhận vào hóa đơn! Quay lại sau <b id="prizeCountdown">6</b>s...`;
+    $('#prizePopup').classList.add('on');
+
+    let sec = 6;
+    clearInterval(prizeTimer);
+    prizeTimer = setInterval(() => {
+      sec--;
+      const el = $('#prizeCountdown');
+      if (el) el.textContent = sec;
+      if (sec <= 0){
+        finishWheelFlow();
+      }
+    }, 1000);
+  }
+
+  function finishWheelFlow(){
+    clearInterval(prizeTimer);
+    $('#prizePopup').classList.remove('on');
+    verifiedPhone = '';
+    if (returnScreenAfterWheel === 'paid'){
+      renderPaidScreen(doc);
+    } else {
+      if (doc && doc.status === 'pay') renderPay(doc);
+      else show('idle');
+    }
+  }
+
+  $('#spinBtn').onclick = spinDirectWheel;
+  $('#wheelHub').onclick = spinDirectWheel;
+  $('#prizeDoneBtn').onclick = finishWheelFlow;
+  $('#closeWheelBtn').onclick = () => {
+    if (!isSpinning) finishWheelFlow();
+  };
+
+  /* ---- Hiển thị banner mời nhập SĐT quay ở cả TRƯỚC (#pay) và SAU (#paid) thanh toán ---- */
+  function wheelHtml(d, mode){
+    const enabled = DEMO || (wheel && wheel.on);
+    if (!enabled) return '';
+    
+    const key = orderKey(d);
+    const alreadyWon = spunRewards.get(key);
+
+    if (alreadyWon){
+      if (mode === 'paid'){
+        return `<div class="won-badge">🎁 Đã nhận ưu đãi: ${esc(alreadyWon)}</div>`;
+      }
+      return '';
+    }
+
+    const title = (wheel && wheel.title) || 'Vòng quay may mắn';
+    const desc = mode === 'paid'
+      ? 'Nhập SĐT để quay nhận quà tri ân tại quầy (1 lượt/SĐT)!'
+      : 'Nhập SĐT để quay trực tiếp — giảm giá tự động trừ vào hóa đơn!';
+    return `<div class="wheel-banner" data-open-wheel="${mode}">
+      <div class="wheel-banner-text">
+        <b>🎡 ${esc(title)}</b>
+        <span>${desc}</span>
+      </div>
+      <div class="wheel-banner-cta">📱 NHẬP SĐT QUAY</div>
+    </div>`;
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-open-wheel]');
+    if (btn){
+      e.stopPropagation();
+      openPhoneGate(btn.getAttribute('data-open-wheel'));
+    }
+  });
+
+  async function loadWheel(){
+    try { const r = await fetch('/api/wheel/config?br=' + encodeURIComponent(br)).then(r => r.json()); if (r.ok) wheel = r; } catch(e){}
+    $('#idleWheel').innerHTML = '';
+    if (doc && doc.status === 'pay') renderPay(doc);
+    if (doc && doc.status === 'paid') $('#paidWheel').innerHTML = wheelHtml(doc, 'paid');
+  }
+
+  /* ---- dữ liệu quán ---- */
+  async function loadSite(){
+    try {
+      const r = await fetch('/api/doc/site/config').then(r => r.json());
+      if (r.exists) site = r.data;
+    } catch(e){}
+    site = site || {};
+    const brs = site.branches || [];
+    if (!br || !brs.some(b => b.id === br)) br = (brs[0] && brs[0].id) || 'b1';
+    const b = brs.find(x => x.id === br) || {};
+    $('#brand').textContent = site.brand || b.name || 'Karaoke';
+    $('#tag').textContent = site.tag || '';
+    document.title = (site.brand || 'Karaoke') + ' · Màn hình khách';
+    if (site.logo){
+      try {
+        const m = await fetch('/api/doc/media/' + encodeURIComponent(site.logo)).then(r => r.json());
+        if (m.exists && m.data && m.data.data){ const im = $('#logo'); im.src = m.data.data; im.hidden = false; }
+      } catch(e){}
+    }
+  }
+  const branchInfo = () => (site.branches || []).find(b => b.id === br) || {};
+  const banksOf = () => (branchInfo().banks || []).filter(b => b && b.on !== false && b.bin && b.acc);
+
+  /* ---- vẽ màn hình ---- */
+  function qrUrl(bank, d){
+    const memo = String(d.memo || '').replace(/[^A-Za-z0-9 ]/g,'').slice(0,23);
+    const q = new URLSearchParams({ amount: String(Math.round(d.amount)), addInfo: memo, accountName: bank.holder || '' });
+    return `https://img.vietqr.io/image/${encodeURIComponent(bank.bin)}-${encodeURIComponent(bank.acc)}-compact2.png?${q}`;
+  }
+  function renderPay(d){
+    const items = Array.isArray(d.items) ? d.items : [];
+    const rows = [];
+    if (Number(d.hat) > 0) rows.push(`<div class="ln"><div class="n">Tiền giờ hát<small>${esc(d.room || '')}${d.mins ? ' · ' + d.mins + ' phút' : ''}</small></div><div class="q"></div><div class="m">${money(d.hat)}</div></div>`);
+    items.forEach(x => rows.push(`<div class="ln"><div class="n">${esc(x.name)}<small>${money(x.price)}</small></div><div class="q">× ${x.qty}</div><div class="m">${money(x.price * x.qty)}</div></div>`));
+    const MAX = 7;
+    const shown = rows.slice(0, MAX).join('') + (rows.length > MAX ? `<div class="more">… và ${rows.length - MAX} khoản khác</div>` : '');
+    $('#billTitle').textContent = d.room ? 'Hóa đơn ' + d.room : 'Hóa đơn';
+    $('#billSub').textContent = branchInfo().name || '';
+    $('#lines').innerHTML = shown || '<div class="ln"><div class="n">Chưa có khoản nào</div></div>';
+
+    const gross = Number(d.gross) || (Number(d.amount) + Number(d.discount || 0));
+    const disc = Number(d.discount) || 0;
+    
+    // Chỉ hiển thị dòng giảm giá khi thực sự có giảm giá (> 0)
+    $('#sum').innerHTML = (disc > 0
+      ? `<div><span>Tạm tính</span><span>${money(gross)}</span></div><div class="disc"><span>Giảm giá${d.promoNote ? ' (' + esc(d.promoNote) + ')' : ''}</span><span>−${money(disc)}</span></div>` : '')
+      + `<div class="tot"><span>Tổng cộng</span><span>${money(d.amount)}</span></div>`
+      + (disc <= 0 ? wheelHtml(d, 'pay') : '');
+
+    const banks = banksOf();
+    if (d.bankId){ const k = banks.findIndex(x => x.id === d.bankId); if (k >= 0 && d.bankId !== lastBankId){ bankIdx = k; } }
+    lastBankId = d.bankId || '';
+    let box = '';
+    if (d.method === 'cash' && Number(d.amount) > 0){
+      box = `<h2>Thanh toán tiền mặt</h2><p class="hint">Quý khách vui lòng thanh toán tại quầy</p><div class="cashamt">${money(d.amount)}</div>`;
+    } else if (!banks.length || Number(d.amount) <= 0){
+      box = `<h2>Thanh toán tại quầy</h2><p class="nobank">${Number(d.amount) <= 0 ? 'Không có khoản phải thu.' : 'Vui lòng thanh toán trực tiếp với nhân viên.'}</p>`;
+    } else {
+      const b = banks[Math.min(bankIdx, banks.length - 1)];
+      box = `<h2>Quét mã để thanh toán</h2><p class="hint">Mở app ngân hàng, chọn quét QR</p>
+        ${banks.length > 1 ? `<div class="tabs">${banks.map((x,i) => `<button type="button" data-b="${i}" aria-pressed="${x === b}">${esc(x.bankName || x.name || x.bin)}</button>`).join('')}</div>` : ''}
+        <div class="qr" id="qr"><img alt="Mã QR chuyển khoản ${money(d.amount)}" src="${esc(qrUrl(b, d))}"></div>
+        <div class="info"><div>${esc(b.bankName || b.name || '')} · ${esc(b.holder || '')}</div><div class="acc">${esc(b.acc)}</div>${d.memo ? `<div>Nội dung: <b>${esc(d.memo)}</b></div>` : ''}</div>`;
+    }
+    $('#qrbox').innerHTML = box;
+    $('#qrbox').querySelectorAll('[data-b]').forEach(b => b.onclick = () => { bankIdx = +b.dataset.b; renderPay(d); });
+    const img = $('#qrbox #qr img');
+    if (img) img.onerror = () => { $('#qr').innerHTML = '<div class="fail">Không tải được mã QR. Vui lòng chuyển khoản theo số tài khoản bên dưới.</div>'; };
+    show('pay');
+  }
+
+  function renderPaidScreen(d){
+    clearTimeout(idleTimer);
+    if (!d){ show('idle'); return; }
+    $('#paidAmt').textContent = money(d.amount) + (d.method ? ' · ' + (methodName[d.method] || '') : '');
+    $('#paidWheel').innerHTML = wheelHtml(d, 'paid');
+    show('paid');
+    const hasUnspun = (DEMO || (wheel && wheel.on)) && !spunRewards.has(orderKey(d));
+    idleTimer = setTimeout(() => { show('idle'); }, hasUnspun ? 15000 : 8000);
+  }
+
+  function render(){
+    clearTimeout(idleTimer);
+    const d = doc;
+    if (d && d.status === 'pay' && Number(d.amount) >= 0){ renderPay(d); return; }
+    if (d && d.status === 'paid'){
+      renderPaidScreen(d);
+      return;
+    }
+    show('idle');
+  }
+
+  async function load(){
+    if (DEMO) return;
+    try {
+      const r = await fetch('/api/doc/display/' + encodeURIComponent(br)).then(r => r.json());
+      doc = r.exists ? r.data : null;
+    } catch(e){ return; }
+    if (firstLoad){ firstLoad = false; if (doc && doc.status === 'paid') doc = null; }
+    const s = JSON.stringify(doc);
+    if (s === sig) return;
+    sig = s; render();
+  }
+
+  /* ---- chạy thử để xem giao diện: /man-hinh-khach?demo=1 ---- */
+  function demo(){
+    const base = { room:'Phòng A', mins:120, hat:240000, items:[{name:'Bạc xỉu',qty:3,price:38000},{name:'Nước dừa tươi',qty:2,price:35000},{name:'Coca-Cola lon',qty:6,price:15000}], memo:'PHONGA2145' };
+    const gross = base.hat + base.items.reduce((s,x) => s + x.qty * x.price, 0);
+    const states = [
+      null,
+      { ...base, status:'pay', gross, discount:0, amount:gross },
+      { ...base, status:'paid', amount:gross, method:'bank' }
+    ];
+    let i = 0;
+    const step = () => {
+      const nextState = states[i % states.length];
+      if (!nextState) spunRewards.clear();
+      doc = nextState ? { ...nextState } : null;
+      render();
+      i++;
+    };
+    step();
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('#wheelScreen, #prizePopup, #phoneModal, [data-open-wheel], [data-b]')) return;
+      clearTimeout(idleTimer);
+      step();
+    });
+    $('#idle .hi').textContent = 'Chế độ xem thử: chạm vùng trống để chuyển màn (Chờ → Trước thanh toán → Sau thanh toán)';
+  }
+
+  (async function init(){
+    await loadSite();
+    await loadWheel(); setInterval(loadWheel, 60000);
+    if (DEMO){ demo(); return; }
+    await load();
+    setInterval(load, 3000);
+    if (window.io && !window.__noSocket){
+      try { io().on('db_change', m => { if (m && m.col === 'display' && m.id === br) load(); if (m && m.col === 'site') loadWheel(); }); } catch(e){}
+    }
+  })();
+})();
+</script>
+</body>
+</html>

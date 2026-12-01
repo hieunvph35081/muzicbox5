@@ -1,0 +1,14 @@
+{
+  "name": "muzicbox-central-server",
+  "version": "2.4.0",
+  "description": "Muzic Box Multi-Branch Central Server & Auto-IP Hub",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "socket.io": "^4.7.5"
+  }
+}
