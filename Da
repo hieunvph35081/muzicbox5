@@ -1,0 +1,9 @@
+Register-ScheduledTask : Access is denied.
+At line:1 char:3668
++ ... r -AtLogOn; Register-ScheduledTask -TaskName 'KaraokeBranchAgent' -Ac ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : PermissionDenied: (PS_ScheduledTask:Root/Microsoft/...S_ScheduledTask) [Register-Schedul 
+   edTask], CimException
+    + FullyQualifiedErrorId : HRESULT 0x80070005,Register-ScheduledTask
+ 
+[1/3] Dang quet thiet bi Modbus (Port 502) trong mang LAN...
